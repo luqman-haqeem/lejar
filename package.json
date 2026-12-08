@@ -23,6 +23,9 @@
     "vitest": "5.1",
     "wrangler": "^4.169.0"
   },
+  "overrides": {
+    "ws": "^8.23.0"
+  },
   "type": "module",
   "private": true
 }
