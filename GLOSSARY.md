@@ -19,7 +19,7 @@ One item on a Service, such as a part fitted or a labour charge, with an optiona
 _Avoid_: Line item, entry, row
 
 **Category**:
-A label saying what a Service line is about, so its lines can be found together later: one from the built-in list (Engine, Filters, Brakes, Tyres, Battery, Wipers, Suspension, Electrical, Body, Other) or one of the owner's own, which they name, rename and delete, and share across all their vehicles. A line has at most one. Unlike a schedule item, which a line resets and which drives reminders, a Category never reminds: a line can have a Category with no reminder (wiper blades, a DIY part). A line that resets a schedule item takes that item's Category unless the owner picks another.
+A label saying what a Service line is about, so its lines can be found together later: one from the built-in list (Engine, Filters, Brakes, Tyres, Battery, Wipers, Suspension, Electrical, Body, Other) or one of the owner's own, which they name, rename and delete, and share across all their vehicles. A line has at most one. Unlike a Schedule item, which a line resets and which drives reminders, a Category never reminds: a line can have a Category with no Reminder (wiper blades, a DIY part). A line that resets a Schedule item takes that item's Category unless the owner picks another.
 _Avoid_: Tag, type, group
 
 **Part details**:
@@ -33,3 +33,29 @@ _Avoid_: Protection, guarantee
 **Vehicle photo**:
 The one photo an owner chooses to represent a vehicle.
 _Avoid_: Car photo, cover photo, gallery
+
+### Schedule and reminders
+
+**Schedule item**:
+One recurring job on a vehicle's schedule, such as Engine oil or Brake fluid, due every so many km and/or months from its baseline or from the last Service line that reset it. Each vehicle has its own.
+_Avoid_: Service item, task, maintenance item
+
+**Renewal**:
+A road tax or insurance period on a vehicle, known only by its expiry date. The owner renews it by recording the new expiry date; no Service line resets it. Not a Schedule item, even when listed alongside them.
+_Avoid_: Expiry, document, schedule item
+
+**Due point**:
+When a Schedule item or Renewal next falls due: a date, a km, or both, whichever comes first. A new Service line that resets the item, or a new expiry date, sets the next Due point.
+_Avoid_: Due date (when km may also apply), deadline
+
+**Due status**:
+How close something is to its Due point: Overdue, Due soon, OK, or Unknown when there's not enough to tell. A km Due point is compared against the estimated current km, so the status can change without the owner doing anything.
+_Avoid_: State, urgency
+
+**Last call**:
+A Renewal's final reminder point, 3 days before it lapses. Schedule items have none.
+_Avoid_: Final warning
+
+**Reminder**:
+The one message a day an owner receives, without opening Lejar, listing what entered Due soon, became Overdue or reached its Last call since the last one. It goes to every device the owner turned reminders on for. Each status is told once per Due point, and only when it changed out of the owner's sight: one already showing when reminders were turned on, or when the Due point was set, is not told. Archived vehicles and Unknown items never appear.
+_Avoid_: Notification, alert, push

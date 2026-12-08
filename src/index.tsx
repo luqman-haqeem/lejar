@@ -2,12 +2,15 @@ import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import type { AppEnv } from "./app-types";
 import { authRoutes, devLoginAllowed, SESSION_COOKIE } from "./auth";
+import { inBackground } from "./background";
 import { dashboardRoutes } from "./dashboard";
 import { todayKL } from "./lib/dates";
 import { verifySession } from "./session";
 import { printRoutes } from "./print";
 import { profileRoutes } from "./profile";
 import { receiptRoutes } from "./receipts";
+import type { Env } from "./env";
+import { markSeen, runReminders } from "./reminders";
 import { scanRoutes } from "./scan";
 import { serviceRoutes } from "./services";
 import { vehicleRoutes } from "./vehicles";
@@ -31,6 +34,8 @@ export function createApp(deps: AppDeps = {}) {
     c.set("userId", userId);
     c.set("today", todayKL(deps.now?.() ?? new Date()));
     await next();
+    // Whatever a save changed, the owner saw the Due statuses it left: a Reminder shouldn't tell them again.
+    if (c.req.method === "POST") await inBackground(c, markSeen(c.env.DB, userId, c.get("today")));
   });
 
   app.route("/", dashboardRoutes());
@@ -44,4 +49,17 @@ export function createApp(deps: AppDeps = {}) {
   return app;
 }
 
-export default createApp();
+/** Delivering a Reminder to the owner's devices comes with Web Push. Until then it fails, so nothing is marked told. */
+async function sendReminder(): Promise<void> {
+  throw new Error("Web Push sending isn't built yet");
+}
+
+const app = createApp();
+
+export default {
+  fetch: app.fetch,
+  // Daily at 09:00 in Kuala Lumpur (wrangler.jsonc: "0 1 * * *" UTC).
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runReminders(env.DB, new Date(controller.scheduledTime), sendReminder));
+  },
+} satisfies ExportedHandler<Env>;

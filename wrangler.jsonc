@@ -6,6 +6,10 @@
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
+	"triggers": {
+		// Reminders: 09:00 Asia/Kuala_Lumpur.
+		"crons": ["0 1 * * *"]
+	},
 	"assets": {
 		"directory": "public",
 		"binding": "ASSETS"
