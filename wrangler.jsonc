@@ -7,8 +7,8 @@
 		"nodejs_compat"
 	],
 	"triggers": {
-		// Reminders: 09:00 Asia/Kuala_Lumpur.
-		"crons": ["0 1 * * *"]
+		// Reminders: every 10 minutes from 09:00 to 10:50 Asia/Kuala_Lumpur; each run takes the next few owners.
+		"crons": ["*/10 1-2 * * *"]
 	},
 	"assets": {
 		"directory": "public",

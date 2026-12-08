@@ -178,22 +178,45 @@ export function reminderMessage(lines: ToldLine[]): Reminder {
   };
 }
 
-/** The daily run: tells each owner with reminders on what changed, in one Reminder sent to all their devices. */
+/**
+ * Owners one run handles. The Free plan allows a cron run 10 ms of CPU and 50 subrequests, and each push costs about
+ * 1.5 ms to encrypt and sign; the morning's runs (wrangler.jsonc) share the owners out.
+ */
+export const OWNERS_PER_RUN = 4;
+
+/**
+ * One of the morning's runs: takes owners with reminders on not yet handled today and tells each what changed, in one
+ * Reminder sent to all their devices. An owner whose send fails still counts as handled today, so a broken device
+ * can't use up every run; nothing was recorded as told, so tomorrow tells it again.
+ */
 export async function runReminders(
   db: D1Database,
   now: Date,
   send: (userId: number, reminder: Reminder) => Promise<void>,
+  ownersPerRun = OWNERS_PER_RUN,
 ): Promise<void> {
   const today = todayKL(now);
-  const { results } = await db.prepare("SELECT DISTINCT user_id FROM reminder_devices").all<{ user_id: number }>();
+  const { results } = await db
+    .prepare(
+      `SELECT DISTINCT d.user_id FROM reminder_devices d LEFT JOIN reminder_runs r ON r.user_id = d.user_id
+       WHERE r.last_day IS NULL OR r.last_day <> ? ORDER BY d.user_id LIMIT ?`,
+    )
+    .bind(today, ownersPerRun)
+    .all<{ user_id: number }>();
   for (const { user_id } of results) {
     try {
       const { lines, record } = await whatToTell(db, user_id, today);
       if (lines.length) await send(user_id, reminderMessage(lines));
       await record();
     } catch (err) {
-      // Nothing is recorded, so tomorrow's run tells it again; other owners still get theirs.
       console.error(`reminders: owner ${user_id}`, err);
     }
+    await db
+      .prepare(
+        `INSERT INTO reminder_runs (user_id, last_day) VALUES (?, ?)
+         ON CONFLICT (user_id) DO UPDATE SET last_day = excluded.last_day`,
+      )
+      .bind(user_id, today)
+      .run();
   }
 }

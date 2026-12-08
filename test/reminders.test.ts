@@ -224,12 +224,21 @@ describe("the daily run", () => {
   }
 
   /** Runs the cron at 09:00 in Kuala Lumpur on `day`, collecting what it sends. */
-  async function runOn(day: string, send?: (userId: number, r: Reminder) => Promise<void>) {
+  async function runOn(
+    day: string,
+    send?: (userId: number, r: Reminder) => Promise<void>,
+    { at = "01:00", ownersPerRun = 1000 } = {},
+  ) {
     const sent: Sent[] = [];
-    await runReminders(env.DB, new Date(`${day}T01:00:00Z`), async (userId, reminder) => {
-      await send?.(userId, reminder);
-      sent.push({ userId, reminder });
-    });
+    await runReminders(
+      env.DB,
+      new Date(`${day}T${at}:00Z`),
+      async (userId, reminder) => {
+        await send?.(userId, reminder);
+        sent.push({ userId, reminder });
+      },
+      ownersPerRun,
+    );
     return sent;
   }
 
@@ -298,5 +307,45 @@ describe("the daily run", () => {
     // No reading since 10/12: the estimate (about 20,150 km) is past the Due point.
     const [sent] = (await runOn("2031-01-15")).filter((s) => s.userId === user);
     expect(sent.reminder.title).toBe("Y15: spark plug overdue (from your 10 Dec reading)");
+  });
+
+  it("spreads owners over the morning's runs, each handled once a day", async () => {
+    // Only these owners have reminders on, so the runs' order is theirs alone.
+    await env.DB.prepare("DELETE FROM reminder_devices").run();
+    const owners = [await makeUser(), await makeUser()];
+    for (const u of owners) {
+      await addCar(u, { roadtax_expiry: "2033-01-31" });
+      await addDevice(u);
+      await turnOnReminders(env.DB, u, "2032-12-01");
+    }
+
+    const one = { ownersPerRun: 1 };
+    const first = await runOn("2033-01-01", undefined, { ...one, at: "01:00" });
+    const second = await runOn("2033-01-01", undefined, { ...one, at: "01:10" });
+    const third = await runOn("2033-01-01", undefined, { ...one, at: "01:20" });
+
+    expect(first).toHaveLength(1);
+    expect(second).toHaveLength(1);
+    expect([first[0].userId, second[0].userId].sort()).toEqual([...owners].sort());
+    expect(third).toEqual([]);
+  });
+
+  it("counts an owner whose send failed as handled for the day, so later runs reach others", async () => {
+    await env.DB.prepare("DELETE FROM reminder_devices").run();
+    const failing = await makeUser();
+    const fine = await makeUser();
+    for (const u of [failing, fine]) {
+      await addCar(u, { roadtax_expiry: "2034-01-31" });
+      await addDevice(u);
+      await turnOnReminders(env.DB, u, "2033-12-01");
+    }
+    const attempts: number[] = [];
+    const failFor = async (userId: number) => {
+      attempts.push(userId);
+      if (userId === failing) throw new Error("push service down");
+    };
+
+    for (const at of ["01:00", "01:10", "01:20"]) await runOn("2034-01-01", failFor, { ownersPerRun: 1, at });
+    expect(attempts.sort()).toEqual([failing, fine].sort());
   });
 });

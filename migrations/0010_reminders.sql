@@ -20,3 +20,9 @@ CREATE TABLE reminder_devices (
   created_at TEXT NOT NULL
 );
 CREATE INDEX reminder_devices_by_user ON reminder_devices (user_id);
+
+-- The last day (Asia/Kuala_Lumpur) each owner was handled by a Reminder run, so the morning's runs share them out.
+CREATE TABLE reminder_runs (
+  user_id INTEGER PRIMARY KEY REFERENCES users (id),
+  last_day TEXT NOT NULL
+);

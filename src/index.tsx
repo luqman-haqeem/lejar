@@ -58,7 +58,7 @@ const app = createApp();
 
 export default {
   fetch: app.fetch,
-  // Daily at 09:00 in Kuala Lumpur (wrangler.jsonc: "0 1 * * *" UTC).
+  // Every 10 minutes from 09:00 to 10:50 in Kuala Lumpur (wrangler.jsonc), each run taking the next few owners.
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(runReminders(env.DB, new Date(controller.scheduledTime), sendReminder));
   },
