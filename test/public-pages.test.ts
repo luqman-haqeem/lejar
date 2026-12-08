@@ -55,10 +55,11 @@ describe("adding to the Home Screen", () => {
     expect(res.headers.get("location")).toBe("/login");
   });
 
-  it("has no service worker in Phase 1", async () => {
-    const html = await (await app.request("/login", {}, env)).text();
-    expect(html).not.toContain("serviceWorker");
-    expect((await env.ASSETS.fetch("https://kereta.test/sw.js")).status).toBe(404);
+  it("has a service worker only to show Reminders: it caches nothing and handles no requests", async () => {
+    const sw = await (await env.ASSETS.fetch("https://kereta.test/sw.js")).text();
+    expect(sw).toContain('addEventListener("push"');
+    expect(sw).not.toContain('addEventListener("fetch"');
+    expect(sw).not.toContain("caches.");
   });
 
   it("has a separate maskable icon", async () => {

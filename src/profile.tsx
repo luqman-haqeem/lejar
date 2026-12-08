@@ -5,19 +5,32 @@ import { countArchivedVehicles, deleteOwnCategory, listOwnCategories, listVehicl
 import type { FormErrors } from "./form";
 import { notFound } from "./http";
 import { categoryNameProblem } from "./lib/categories";
+import { countReminderDevices } from "./reminder-devices";
 import { getUserEmail } from "./users";
 import { categoryKey, type FailedRename, linesLabel, Profile } from "./views/Profile";
 
 /** The profile page, with errors from a failed rename or delete of one of the owner's categories. */
 async function profilePage(c: Context<AppEnv>, errors: FormErrors = {}, typed: FailedRename | null = null) {
   const userId = c.get("userId");
-  const [email, vehicles, archived, categories] = await Promise.all([
+  const [email, vehicles, archived, categories, reminderDevices] = await Promise.all([
     getUserEmail(c.env.DB, userId),
     listVehicles(c.env.DB, userId),
     countArchivedVehicles(c.env.DB, userId),
     listOwnCategories(c.env.DB, userId),
+    countReminderDevices(c.env.DB, userId),
   ]);
-  return <Profile email={email} vehicles={vehicles} archivedCount={archived} categories={categories} errors={errors} typed={typed} />;
+  return (
+    <Profile
+      email={email}
+      vehicles={vehicles}
+      archivedCount={archived}
+      categories={categories}
+      reminderDevices={reminderDevices}
+      vapidKey={c.env.VAPID_PUBLIC_KEY}
+      errors={errors}
+      typed={typed}
+    />
+  );
 }
 
 /** The user's own category from the :id param, with the names of their others; null if it isn't theirs. */

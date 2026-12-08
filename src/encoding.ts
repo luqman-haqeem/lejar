@@ -18,3 +18,8 @@ export function fromB64url(s: string): string | null {
 export function randomToken(bytes = 32): string {
   return b64url(crypto.getRandomValues(new Uint8Array(bytes)));
 }
+
+/** Base64url (padded or not) to bytes. Throws on a string that isn't base64url. */
+export function bytesFromB64url(s: string): Uint8Array {
+  return Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+}
