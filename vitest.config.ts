@@ -15,6 +15,10 @@ export default defineConfig(async () => {
             SESSION_SECRET: "test-session-secret",
             OPENROUTER_API_KEY: "test-openrouter-key",
             CONTACT_EMAIL: "contact@example.com",
+            // A key pair for tests only; production's private key is a secret.
+            VAPID_PUBLIC_KEY: "BIJrCee4NA2hyk3LCFxd3D6vWsGdqEenSB9ZmJ2ExmBM2aVr7pMehPhZ7DQ_SLOdSTGQMAo8i6S5VfIDMOdmoU0",
+            VAPID_PRIVATE_KEY: "V0HgZNrG27mejIDPNNgDgNjiYCROV8k5UiMiAb57BD0",
+            APP_ORIGIN: "https://lejar.example",
             // Off unless a test turns it on, whatever .dev.vars says.
             DEV_LOGIN: "",
           },

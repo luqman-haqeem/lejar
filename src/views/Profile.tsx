@@ -100,11 +100,58 @@ function MyCategories({
   );
 }
 
+/** "Reminders go to 2 of your devices." */
+export const reminderDevicesText = (n: number) =>
+  n === 0 ? "No device gets reminders yet." : `Reminders go to ${n} of your devices.`;
+
+/**
+ * Turning reminders on and off for this device. Whether this device is on is only known in the browser, so
+ * public/app.js shows the right buttons; without it (or Web Push) the section only says how many devices are on.
+ */
+function Reminders({ deviceCount, vapidKey }: { deviceCount: number; vapidKey: string }) {
+  return (
+    <section class="sheet" id="reminders" data-reminders data-vapid-key={vapidKey} data-device-count={String(deviceCount)}>
+      <h2>Reminders</h2>
+      <p class="sheet-note">
+        Road tax, insurance and services coming due, told once a day in the morning without opening Lejar.
+      </p>
+      <p class="sheet-note" data-reminders-count>
+        {reminderDevicesText(deviceCount)}
+      </p>
+      <div class="sheet-actions" data-reminders-controls hidden>
+        <button type="button" data-reminders-on>
+          Turn on reminders
+        </button>
+        <button type="button" class="secondary" data-reminders-test hidden>
+          Send a test reminder
+        </button>
+        <button type="button" class="secondary" data-reminders-off hidden>
+          Turn off on this device
+        </button>
+      </div>
+      <div data-reminders-home-screen hidden>
+        <p class="sheet-note">On iPhone, add Lejar to your Home Screen first:</p>
+        <ol class="sheet-note">
+          <li>Tap the Share button in Safari.</li>
+          <li>Choose Add to Home Screen.</li>
+          <li>Open Lejar from your Home Screen and come back here.</li>
+        </ol>
+      </div>
+      <p class="sheet-note" data-reminders-unsupported hidden>
+        This browser can't get reminders.
+      </p>
+      <p class="sheet-note" role="status" data-reminders-status></p>
+    </section>
+  );
+}
+
 export function Profile({
   email,
   vehicles,
   archivedCount,
   categories,
+  reminderDevices,
+  vapidKey,
   errors = {},
   typed = null,
 }: {
@@ -112,6 +159,9 @@ export function Profile({
   vehicles: Vehicle[];
   archivedCount: number;
   categories: OwnCategory[];
+  /** How many of the owner's devices get reminders. */
+  reminderDevices: number;
+  vapidKey: string;
   errors?: FormErrors;
   typed?: FailedRename | null;
 }) {
@@ -156,6 +206,8 @@ export function Profile({
           )}
         </div>
       </section>
+
+      <Reminders deviceCount={reminderDevices} vapidKey={vapidKey} />
 
       <MyCategories categories={categories} errors={errors} typed={typed} />
 

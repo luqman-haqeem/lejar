@@ -361,3 +361,101 @@ document.addEventListener("change", (e) => {
   const line = tick.closest(".item");
   if (line) line.hidden = true;
 });
+
+// Reminders (profile page): turning Web Push on and off for this device. Only the browser knows whether this
+// device is on, so the server renders every control hidden and this shows the right ones.
+const remindersSection = document.querySelector("[data-reminders]");
+if (remindersSection) setUpReminders(remindersSection);
+
+function setUpReminders(section) {
+  const $ = (name) => section.querySelector(`[data-reminders-${name}]`);
+  const status = $("status");
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    // In an iPhone Safari tab push isn't offered at all; from the Home Screen it is.
+    (isIOS && !navigator.standalone ? $("home-screen") : $("unsupported")).hidden = false;
+    return;
+  }
+
+  let count = Number(section.dataset.deviceCount);
+  let registration = null;
+  let subscription = null;
+
+  const post = (path, body) =>
+    fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  function show() {
+    const on = subscription !== null;
+    const others = count - (on ? 1 : 0);
+    const otherText = others === 1 ? "1 other device" : `${others} other devices`;
+    $("count").textContent = on
+      ? others > 0 ? `Reminders go to this device and ${otherText}.` : "Reminders go to this device."
+      : others > 0 ? `Reminders go to ${otherText}, not this one.` : "No device gets reminders yet.";
+    $("on").hidden = on;
+    $("test").hidden = !on;
+    $("off").hidden = !on;
+    $("controls").hidden = false;
+  }
+
+  // subscribe() must run straight from the tap (iPhone requires it), so the registration is ready beforehand.
+  $("on").addEventListener("click", async () => {
+    status.textContent = "";
+    try {
+      const sub = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: base64urlBytes(section.dataset.vapidKey),
+      });
+      const res = await post("/reminders/devices", sub.toJSON());
+      if (!res.ok) throw new Error(`server answered ${res.status}`);
+      subscription = sub;
+      count += 1;
+      show();
+      status.textContent = "Reminders are on for this device.";
+    } catch (err) {
+      status.textContent =
+        Notification.permission === "denied"
+          ? "Notifications are blocked for Lejar. Allow them in your browser or phone settings, then try again."
+          : "Couldn't turn on reminders. Try again.";
+      console.error(err);
+    }
+  });
+
+  $("test").addEventListener("click", async () => {
+    status.textContent = "Sending…";
+    const res = await post("/reminders/test", { endpoint: subscription.endpoint }).catch(() => null);
+    status.textContent = res?.ok
+      ? "Sent. It should arrive in a few seconds."
+      : "Couldn't send a test reminder. Turn reminders off and on again, then try again.";
+  });
+
+  $("off").addEventListener("click", async () => {
+    status.textContent = "";
+    const endpoint = subscription.endpoint;
+    await subscription.unsubscribe().catch(() => {});
+    await post("/reminders/devices/delete", { endpoint }).catch(() => {});
+    subscription = null;
+    count = Math.max(0, count - 1);
+    show();
+    status.textContent = "Reminders are off for this device.";
+  });
+
+  (async () => {
+    registration = await navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready);
+    subscription = await registration.pushManager.getSubscription();
+    // The server may have dropped this device (the push service said it was gone): tell it again.
+    if (subscription) {
+      const res = await post("/reminders/devices", subscription.toJSON()).catch(() => null);
+      if (res?.ok && count === 0) count = 1;
+    }
+    show();
+  })().catch((err) => {
+    $("unsupported").hidden = false;
+    console.error(err);
+  });
+}
+
+/** The VAPID key as bytes, for browsers that don't take the base64url string. */
+function base64urlBytes(s) {
+  return Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+}

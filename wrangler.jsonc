@@ -6,6 +6,10 @@
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
+	"triggers": {
+		// Reminders: every 10 minutes from 09:00 to 10:50 Asia/Kuala_Lumpur; each run takes the next few owners.
+		"crons": ["*/10 1-2 * * *"]
+	},
 	"assets": {
 		"directory": "public",
 		"binding": "ASSETS"
@@ -13,7 +17,11 @@
 	"vars": {
 		"SCAN_MODEL": "google/gemini-2.5-flash",
 		"SCAN_CAP_PER_USER": "20",
-		"SCAN_CAP_GLOBAL": "300"
+		"SCAN_CAP_GLOBAL": "300",
+		// Web Push: every device subscribed with this key; changing it turns reminders off everywhere.
+		// The private half is the VAPID_PRIVATE_KEY secret.
+		"VAPID_PUBLIC_KEY": "BPqlpGMU9KinNAuSx3wfE8J8xofevNzwuLJYNjxrtfTaKP1E8MCQcbn4UYM0UqMKovWQuLFCI84wtHlXXz9D9cw",
+		"APP_ORIGIN": "https://lejar.luqmanhaqeem.workers.dev"
 	},
 	"r2_buckets": [
 		{

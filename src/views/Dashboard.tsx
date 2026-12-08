@@ -193,7 +193,7 @@ export function Cover({ vehicle, estKm, href }: { vehicle: Vehicle; estKm?: numb
 function VehicleCard({ due }: { due: VehicleDue }) {
   const v = due.vehicle;
   return (
-    <article class="book" aria-label={v.name}>
+    <article class="book" id={`vehicle-${v.id}`} aria-label={v.name}>
       <h2 class="visually-hidden">{v.name}</h2>
       <Cover vehicle={v} estKm={due.estKm} href={`/vehicles/${v.id}`} />
       <div class="book-page">
