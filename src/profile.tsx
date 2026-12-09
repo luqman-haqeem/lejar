@@ -1,6 +1,8 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
+import { track } from "./analytics";
 import type { AppEnv } from "./app-types";
+import { exportZip } from "./data-export";
 import { countArchivedVehicles, deleteOwnCategory, listOwnCategories, listVehicles, renameOwnCategory } from "./db";
 import type { FormErrors } from "./form";
 import { notFound } from "./http";
@@ -40,10 +42,22 @@ async function ownedCategory(c: Context<AppEnv>) {
   return category ? { category, others: all.filter((cat) => cat !== category).map((cat) => cat.name) } : null;
 }
 
-export function profileRoutes() {
+/** `now` is injectable for tests: the export's time. */
+export function profileRoutes(now: () => Date = () => new Date()) {
   const routes = new Hono<AppEnv>();
 
   routes.get("/profile", async (c) => c.html(await profilePage(c)));
+
+  // Download my data: the Owner's Data export as a dated ZIP, streamed.
+  routes.get("/data-export", async (c) => {
+    const body = await exportZip(c.env.DB, c.env.RECEIPTS, c.get("userId"), now());
+    await track(c, "data exported", {});
+    return c.body(body, 200, {
+      "content-type": "application/zip",
+      "content-disposition": `attachment; filename="lejar-data-${c.get("today")}.zip"`,
+      "cache-control": "no-store",
+    });
+  });
 
   // Renaming a category renames it on every line that uses it. A blank or taken name changes nothing.
   routes.post("/categories/:id{[0-9]+}", async (c) => {

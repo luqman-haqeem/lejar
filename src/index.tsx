@@ -72,7 +72,7 @@ export function createApp(deps: AppDeps = {}) {
   app.route("/", serviceRoutes());
   app.route("/", receiptRoutes());
   app.route("/", scanRoutes(deps.aiFetch));
-  app.route("/", profileRoutes());
+  app.route("/", profileRoutes(deps.now));
   app.route("/", reminderRoutes(deps.pushFetch));
 
   return app;
