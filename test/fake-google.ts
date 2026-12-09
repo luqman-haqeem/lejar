@@ -29,15 +29,16 @@ export function fakeGoogle(user: GoogleUser): typeof fetch {
 export async function signInThroughGoogle(
   app: Hono<any>,
   opts: { code?: string; state?: string; withOauthCookie?: boolean } = {},
+  bindings: Cloudflare.Env = env,
 ): Promise<Response> {
-  const start = await app.request("https://kereta.test/auth/google", {}, env);
+  const start = await app.request("https://kereta.test/auth/google", {}, bindings);
   const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
   const oauthCookie = start.headers.get("set-cookie")!.split(";")[0];
 
   const params = new URLSearchParams({ code: opts.code ?? "good-code", state: opts.state ?? state });
   const headers: Record<string, string> = {};
   if (opts.withOauthCookie !== false) headers.cookie = oauthCookie;
-  return app.request(`https://kereta.test/auth/google/callback?${params}`, { headers }, env);
+  return app.request(`https://kereta.test/auth/google/callback?${params}`, { headers }, bindings);
 }
 
 export function cookieValue(res: Response, name: string): string | undefined {

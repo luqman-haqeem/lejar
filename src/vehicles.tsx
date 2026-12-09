@@ -1,3 +1,4 @@
+import { track } from "./analytics";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { AppEnv } from "./app-types";
@@ -134,6 +135,7 @@ export function vehicleRoutes() {
     const id = await createVehicle(c.env.DB, userId, details.value);
     if (km !== null) await addReading(c.env.DB, userId, id, c.get("today"), km);
     if (file) await setVehiclePhoto(c.env.DB, userId, id, await putVehiclePhoto(c.env.RECEIPTS, userId, file));
+    await track(c, "vehicle added", { type: details.value.type });
     return c.redirect(from === "scan" ? `/scan?vehicle=${id}` : `/vehicles/${id}?added=1`, 302);
   });
 

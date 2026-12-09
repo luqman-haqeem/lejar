@@ -4,7 +4,8 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { AppEnv } from "./app-types";
 import { b64url, randomToken } from "./encoding";
 import { SESSION_TTL_MS, signSession } from "./session";
-import { upsertUser } from "./users";
+import { track } from "./analytics";
+import { signInUser, upsertUser } from "./users";
 import { Login } from "./views/Login";
 
 export const SESSION_COOKIE = "lejar_session";
@@ -130,7 +131,8 @@ export function authRoutes(fetchFn: typeof fetch = fetch) {
       return c.html(<Login error="Not authorised: your Google email isn't verified." />, 403);
     }
 
-    const userId = await upsertUser(c.env.DB, identity.sub, identity.email);
+    const { id: userId, created } = await signInUser(c.env.DB, identity.sub, identity.email);
+    if (created) await track(c, "signed up", {}, userId);
     setCookie(c, SESSION_COOKIE, await signSession(userId, c.env.SESSION_SECRET), {
       ...cookieOptions(c, "/"),
       maxAge: SESSION_TTL_MS / 1000,

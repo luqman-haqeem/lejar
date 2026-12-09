@@ -21,6 +21,12 @@ export type Env = {
   VAPID_PRIVATE_KEY: string;
   /** Where the app is served, for links in Reminders (a cron run has no request to take it from). */
   APP_ORIGIN: string;
+  /** PostHog project token (public by design). Unset or empty: no analytics, Worker or browser. */
+  POSTHOG_KEY?: string;
+  /** PostHog ingestion host, e.g. https://us.i.posthog.com. */
+  POSTHOG_HOST?: string;
+  /** Secret the owner's PostHog distinct_id is an HMAC under (ADR 0002). A secret; analytics are off without it. */
+  ANALYTICS_ID_SECRET?: string;
   /**
    * Local development only: "1" in .dev.vars offers "Sign in as local dev user" on localhost, since
    * Google sign-in can't complete there. Never set in production; it also refuses any non-local host.

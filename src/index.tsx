@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
+import { pageScript } from "./analytics";
 import type { AppEnv } from "./app-types";
 import { authRoutes, devLoginAllowed, SESSION_COOKIE } from "./auth";
 import { inBackground } from "./background";
@@ -18,11 +19,33 @@ import { vehicleRoutes } from "./vehicles";
 import { Login } from "./views/Login";
 import { Privacy } from "./views/Privacy";
 
-/** Injectable for tests: the fetch used for Google, the one used for OpenRouter, the one used for Web Push, and the clock that decides "today". */
-export type AppDeps = { fetchFn?: typeof fetch; aiFetch?: typeof fetch; pushFetch?: typeof fetch; now?: () => Date };
+/**
+ * Injectable for tests: the fetch used for Google, the one used for OpenRouter, the one used for Web
+ * Push, the one PostHog events go out through, and the clock that decides "today".
+ */
+export type AppDeps = {
+  fetchFn?: typeof fetch;
+  aiFetch?: typeof fetch;
+  pushFetch?: typeof fetch;
+  analyticsFetch?: typeof fetch;
+  now?: () => Date;
+};
 
 export function createApp(deps: AppDeps = {}) {
   const app = new Hono<AppEnv>();
+
+  // Every HTML page gets the posthog-js loader in <head> (when analytics are on): bootstrapped with the
+  // owner's id once the guard below has signed them in, anonymous on /login, /privacy and the like.
+  app.use("*", async (c, next) => {
+    if (deps.analyticsFetch) c.set("analyticsFetch", deps.analyticsFetch);
+    await next();
+    if (!c.res.headers.get("content-type")?.startsWith("text/html")) return;
+    const script = await pageScript(c);
+    if (script === null) return;
+    c.res = new HTMLRewriter()
+      .on("head", { element: (head) => void head.append(`<script>${script}</script>`, { html: true }) })
+      .transform(c.res);
+  });
 
   app.get("/healthz", (c) => c.text("ok"));
   app.get("/login", (c) => c.html(<Login devLogin={devLoginAllowed(c)} />));

@@ -3,7 +3,18 @@ import type { AppEnv } from "./app-types";
 import { idOf, notFound } from "./http";
 import { inBackground } from "./background";
 import type { Context } from "hono";
-import { getVehicle, giveBackScan, listItems, listOwnCategoryNames, listVehicles, scansLeft, takeScan } from "./db";
+import { track } from "./analytics";
+import {
+  getVehicle,
+  giveBackScan,
+  listItems,
+  listOwnCategoryNames,
+  listVehicles,
+  scanCapReached,
+  scansLeft,
+  takeScan,
+} from "./db";
+import { scanPrefillOf } from "./scan-accuracy";
 import { scanReceipt } from "./openrouter";
 import { cleanupOrphans, photoProblem, putReceipt, uploadTooLarge } from "./receipts";
 import { blankServiceForm, scanFormValues } from "./service-form";
@@ -65,7 +76,10 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
     if (problem) return page(problem.message, problem.status);
     // Counted once the upload is acceptable, before anything is stored or sent: a scan counts even
     // if the AI then fails, which bounds the bill.
-    if (!(await takeScan(c.env.DB, userId, c.get("today"), perUser, global))) return page(SCAN_LIMIT_REACHED, 429);
+    if (!(await takeScan(c.env.DB, userId, c.get("today"), perUser, global))) {
+      await track(c, "scan cap hit", async () => ({ cap: await scanCapReached(c.env.DB, userId, c.get("today"), perUser) }));
+      return page(SCAN_LIMIT_REACHED, 429);
+    }
 
     let key: string;
     try {
@@ -81,6 +95,8 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
     const config = { apiKey: c.env.OPENROUTER_API_KEY, model: c.env.SCAN_MODEL };
     const result = await scanReceipt({ bytes: await file.arrayBuffer(), contentType: file.type }, config, today, aiFetch);
 
+    await track(c, "receipt scanned", { read: result !== null });
+
     const form = result ? scanFormValues(result, items, vehicle.type) : { values: blankServiceForm(), unread: [] };
     return c.html(
       <ServiceForm
@@ -92,6 +108,7 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
         mode={{ kind: "new" }}
         receiptKey={key}
         unread={form.unread}
+        scanPrefill={result ? scanPrefillOf(form.values, form.unread) : null}
         notice={result ? SCAN_READ : SCAN_FAILED}
         readings={await hintReadings(c.env.DB, userId, vehicle.id)}
       />,

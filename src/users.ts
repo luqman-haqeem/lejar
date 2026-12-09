@@ -1,13 +1,26 @@
 export async function upsertUser(db: D1Database, googleSub: string, email: string): Promise<number> {
+  return (await signInUser(db, googleSub, email)).id;
+}
+
+/**
+ * The user for a Google account, made on first sign-in; a returning one gets their email updated.
+ * `created` is true only when this call made the user (a returning user keeps their created_at).
+ */
+export async function signInUser(
+  db: D1Database,
+  googleSub: string,
+  email: string,
+): Promise<{ id: number; created: boolean }> {
+  const now = new Date().toISOString();
   const row = await db
     .prepare(
       `INSERT INTO users (google_sub, email, created_at) VALUES (?, ?, ?)
        ON CONFLICT (google_sub) DO UPDATE SET email = excluded.email
-       RETURNING id`,
+       RETURNING id, created_at`,
     )
-    .bind(googleSub, email, new Date().toISOString())
-    .first<{ id: number }>();
-  return row!.id;
+    .bind(googleSub, email, now)
+    .first<{ id: number; created_at: string }>();
+  return { id: row!.id, created: row!.created_at === now };
 }
 
 /** The email a user signed in with, for showing on their profile. */

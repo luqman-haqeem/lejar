@@ -719,6 +719,20 @@ export async function takeScan(
   return res.meta.changes === 1;
 }
 
+/** Which cap refused a scan `takeScan` turned down: the user's own if they've used it up, else everyone's. */
+export async function scanCapReached(
+  db: D1Database,
+  userId: number,
+  today: string,
+  perUser: number,
+): Promise<"per_user" | "global"> {
+  const row = await db
+    .prepare("SELECT count FROM scan_usage WHERE user_id = ? AND date = ?")
+    .bind(userId, today)
+    .first<{ count: number }>();
+  return (row?.count ?? 0) >= perUser ? "per_user" : "global";
+}
+
 /** Scans the user can still make on `today`: the smaller of their own and everyone's remaining allowance. */
 export async function scansLeft(
   db: D1Database,

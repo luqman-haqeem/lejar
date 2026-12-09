@@ -21,7 +21,11 @@
 		// Web Push: every device subscribed with this key; changing it turns reminders off everywhere.
 		// The private half is the VAPID_PRIVATE_KEY secret.
 		"VAPID_PUBLIC_KEY": "BPqlpGMU9KinNAuSx3wfE8J8xofevNzwuLJYNjxrtfTaKP1E8MCQcbn4UYM0UqMKovWQuLFCI84wtHlXXz9D9cw",
-		"APP_ORIGIN": "https://lejar.luqmanhaqeem.workers.dev"
+		"APP_ORIGIN": "https://lejar.luqmanhaqeem.workers.dev",
+		// Usage analytics (docs/adr/0002). The project token is public by design; the distinct_id is an HMAC
+		// under the ANALYTICS_ID_SECRET secret, and nothing is sent without it.
+		"POSTHOG_KEY": "phc_yzzSH539jAahNjBQEDMACdeNx8GJorLN3Res8Fte2wvV",
+		"POSTHOG_HOST": "https://us.i.posthog.com"
 	},
 	"r2_buckets": [
 		{

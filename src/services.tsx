@@ -17,7 +17,9 @@ import {
 } from "./db";
 import type { Body } from "./form";
 import { checkOdometer, hintReadings } from "./odometer";
+import { track } from "./analytics";
 import { inBackground } from "./background";
+import { carryScanPrefill, readScanPrefill, scanAccuracy } from "./scan-accuracy";
 import {
   cleanupOrphans,
   deletePhoto,
@@ -106,6 +108,7 @@ async function submitService(
   const photo = await resolvePhoto(c, body, currentKey);
   if (photo.kind === "not-found") return notFound(c);
   const editing = mode.kind === "edit" ? mode.serviceId : null;
+  const scanned = mode.kind === "new" ? readScanPrefill(body) : null;
   // A blank km not yet confirmed comes back "warned": the next press of the same button saves without it.
   const warnNoKm = kmUnconfirmed(values.service);
   const render = async (errors: Record<string, string>, status: 200 | 400 | 413 | 415 | 422) =>
@@ -119,6 +122,7 @@ async function submitService(
         mode={mode}
         errors={errors}
         receiptKey={photo.key}
+        scanPrefill={scanned && carryScanPrefill(scanned, body)}
         today={c.get("today")}
         readings={await hintReadings(c.env.DB, c.get("userId"), vehicle.id, editing)}
       />,
@@ -180,6 +184,13 @@ export function serviceRoutes() {
     return submitService(c, body, vehicle, { kind: "new" }, null, async (s) => {
       const id = await createService(c.env.DB, userId, vehicle.id, s);
       if (id === null) return notFound(c);
+      const scanned = readScanPrefill(body);
+      const with_km = s.odometer_km !== null;
+      await track(
+        c,
+        "service saved",
+        scanned ? { source: "scan", with_km, ...scanAccuracy(scanned, body) } : { source: "typed", with_km },
+      );
       // Back to the vehicle, where the new visit lands as the highlighted stamp.
       if (body.action !== "save_add") return c.redirect(`/vehicles/${vehicle.id}?stamped=${id}`, 302);
       const next = new URLSearchParams({ vehicle: String(vehicle.id), workshop: s.workshop, saved: "1" });

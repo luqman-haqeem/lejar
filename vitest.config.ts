@@ -19,6 +19,9 @@ export default defineConfig(async () => {
             VAPID_PUBLIC_KEY: "BIJrCee4NA2hyk3LCFxd3D6vWsGdqEenSB9ZmJ2ExmBM2aVr7pMehPhZ7DQ_SLOdSTGQMAo8i6S5VfIDMOdmoU0",
             VAPID_PRIVATE_KEY: "V0HgZNrG27mejIDPNNgDgNjiYCROV8k5UiMiAb57BD0",
             APP_ORIGIN: "https://lejar.example",
+            // Analytics off unless a test passes a key (and a fake fetch); never the real project.
+            POSTHOG_KEY: "",
+            ANALYTICS_ID_SECRET: "test-analytics-secret",
             // Off unless a test turns it on, whatever .dev.vars says.
             DEV_LOGIN: "",
           },
