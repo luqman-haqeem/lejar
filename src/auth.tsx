@@ -87,9 +87,14 @@ function cookieOptions(c: Context<AppEnv>, path: string) {
   return { httpOnly: true, secure: new URL(c.req.url).protocol === "https:", sameSite: "Lax", path } as const;
 }
 
+/** Clears the session cookie on this response. */
+export function clearSession(c: Context<AppEnv>): void {
+  deleteCookie(c, SESSION_COOKIE, cookieOptions(c, "/"));
+}
+
 /** Clears the session cookie and sends the browser to sign-in. */
 export function endSession(c: Context<AppEnv>): Response {
-  deleteCookie(c, SESSION_COOKIE, cookieOptions(c, "/"));
+  clearSession(c);
   return c.redirect("/login", 302);
 }
 

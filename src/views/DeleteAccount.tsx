@@ -1,0 +1,59 @@
+import type { FormErrors } from "../form";
+import { ErrorSummary, Field } from "./fields";
+import { Layout } from "./Layout";
+
+/** The confirm page for Account deletion: what goes, the download first, and a box to type "delete" into. */
+export function DeleteAccount({ error, typed = "" }: { error?: string; typed?: string }) {
+  const errors: FormErrors = error ? { confirm: error } : {};
+  return (
+    <Layout title="Delete my account" signedIn tab="profile">
+      <h1>Delete my account</h1>
+      <ErrorSummary errors={errors} />
+      <section class="sheet">
+        <p>This deletes, at once and for good:</p>
+        <ul>
+          <li>every vehicle, archived ones too, with its services, service lines, odometer readings, schedule and renewals</li>
+          <li>every receipt photo and vehicle photo</li>
+          <li>your own categories and your reminder settings, so this phone and your others get no more reminders</li>
+          <li>your email and Google sign-in, and the usage data Lejar sent to PostHog</li>
+        </ul>
+        <p>It can't be undone. Signing in again with the same Google account starts a new, empty account.</p>
+        <div class="sheet-actions">
+          <a class="secondary" href="/data-export" download>
+            Download my data first
+          </a>
+        </div>
+      </section>
+      <form method="post" action="/account/delete" class="sheet">
+        <Field label="Type delete to confirm" name="confirm" value={typed} errors={errors} autocomplete="off" />
+        <div class="sheet-actions">
+          <a href="/profile">Cancel</a>
+          <button type="submit" class="secondary danger">
+            Delete my account
+          </button>
+        </div>
+      </form>
+    </Layout>
+  );
+}
+
+/** Shown once the account is gone. The analytics loader resets the browser's PostHog id on this page. */
+export function Goodbye() {
+  return (
+    <Layout title="Account deleted">
+      <section class="login">
+        <h1>Account deleted</h1>
+        <p>Your account and everything in it are gone. Thanks for using Lejar.</p>
+        <a class="button" href="/login">
+          Sign in again
+        </a>
+      </section>
+    </Layout>
+  );
+}
+
+/** Shown when the confirmation box doesn't say "delete". */
+export const CONFIRM_WORD_WRONG = "Type delete to confirm, or cancel.";
+
+/** Shown when the deletion failed and nothing was deleted. */
+export const DELETE_FAILED = "Something went wrong and nothing was deleted. Please try again.";

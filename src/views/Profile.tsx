@@ -228,6 +228,9 @@ export function Profile({
           <a class="secondary" href="/data-export" download>
             Download my data
           </a>
+          <a class="secondary danger" href="/account/delete">
+            Delete my account
+          </a>
         </div>
       </section>
 

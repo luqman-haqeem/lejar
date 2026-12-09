@@ -84,6 +84,15 @@ export async function track<E extends keyof AnalyticsEvents>(
   );
 }
 
+// "<" escaped so nothing in the values can close the script element.
+const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
+
+/** Loads posthog-js from `host`'s assets and inits it with `config`; `setup` is JS run on the config first. */
+function loader(key: string, host: string, config: Record<string, unknown>, setup = "", afterInit = ""): string {
+  const assets = `${host.replace(".i.posthog.com", "-assets.i.posthog.com")}/static/array.js`;
+  return `(function(){var c=${json(config)};${setup}var t=document.createElement("script");t.src=${json(assets)};t.async=true;t.crossOrigin="anonymous";t.onload=function(){if(window.posthog){window.posthog.init(${json(key)},c);${afterInit}}};document.head.appendChild(t)})();`;
+}
+
 /**
  * The posthog-js loader for a page: anonymous (kept in memory only, so it never picks up a signed-in
  * id) when `distinctId` is null, else bootstrapped with the owner's id so browser and Worker events
@@ -102,15 +111,34 @@ export function browserScript(key: string, host: string, distinctId: string | nu
     session_recording: { maskAllInputs: true, maskTextSelector: "*", blockSelector: "img" },
     ...(distinctId === null ? { persistence: "memory" } : { bootstrap: { distinctID: distinctId } }),
   };
-  const assets = `${host.replace(".i.posthog.com", "-assets.i.posthog.com")}/static/array.js`;
-  // "<" escaped so nothing in the values can close the script element.
-  const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
-  return `(function(){var c=${json(config)};c.before_send=function(e){var o=location.origin;function s(p){if(!p)return;for(var k in p){var v=p[k];if(typeof v==="string"&&v.indexOf(o)===0)p[k]=v.split("?")[0].split("#")[0]}}s(e.properties);s(e.$set);s(e.$set_once);return e};var t=document.createElement("script");t.src=${json(assets)};t.async=true;t.crossOrigin="anonymous";t.onload=function(){window.posthog&&window.posthog.init(${json(key)},c)};document.head.appendChild(t)})();`;
+  const stripQueries = `c.before_send=function(e){var o=location.origin;function s(p){if(!p)return;for(var k in p){var v=p[k];if(typeof v==="string"&&v.indexOf(o)===0)p[k]=v.split("?")[0].split("#")[0]}}s(e.properties);s(e.$set);s(e.$set_once);return e};`;
+  return loader(key, host, config, stripQueries);
+}
+
+/**
+ * The posthog-js loader for the page after Account deletion: it reads the browser's stored id only to forget
+ * it, so the browser stops sending under the deleted Owner's id. Nothing is captured, and flags, surveys and
+ * replay stay off, so nothing goes to PostHog under that id first.
+ */
+export function browserResetScript(key: string, host: string): string {
+  const config = {
+    api_host: host,
+    person_profiles: "never",
+    autocapture: false,
+    capture_pageview: false,
+    capture_pageleave: false,
+    disable_surveys: true,
+    disable_session_recording: true,
+    advanced_disable_flags: true,
+    advanced_disable_decide: true,
+  };
+  return loader(key, host, config, "", "window.posthog.reset(true);");
 }
 
 /** The posthog-js loader for this response's page, or null when analytics are off. */
 export async function pageScript(c: Context<AppEnv>): Promise<string | null> {
   if (!analyticsOn(c)) return null;
+  if (c.get("analyticsReset")) return browserResetScript(c.env.POSTHOG_KEY!, c.env.POSTHOG_HOST || DEFAULT_HOST);
   const userId = c.get("userId");
   const id = userId === undefined ? null : await analyticsId(userId, c.env.ANALYTICS_ID_SECRET!);
   return browserScript(c.env.POSTHOG_KEY!, c.env.POSTHOG_HOST || DEFAULT_HOST, id);

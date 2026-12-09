@@ -68,6 +68,21 @@ export async function deletePhoto(bucket: R2Bucket, key: string | null): Promise
   if (key) await bucket.delete(key);
 }
 
+/**
+ * Deletes every photo under the Owner's receipt and Vehicle photo prefixes, referenced or not, for Account
+ * deletion.
+ */
+export async function deleteOwnerPhotos(bucket: R2Bucket, userId: number): Promise<void> {
+  for (const prefix of [ownPrefix(userId), ownPrefix(userId, VEHICLE_PREFIX)]) {
+    let cursor: string | undefined;
+    do {
+      const page = await bucket.list({ prefix, cursor });
+      if (page.objects.length) await bucket.delete(page.objects.map((o) => o.key));
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+  }
+}
+
 /** Pages of the bucket listing one cleanup run looks at, bounding its cost. */
 const CLEANUP_PAGES = 5;
 
