@@ -8,6 +8,8 @@ import { ErrorSummary, Field } from "./fields";
 import { Cover, ScheduleList, type VehicleDue } from "./Dashboard";
 import { BackIcon } from "./icons";
 import { Layout } from "./Layout";
+import type { Child } from "hono/jsx";
+import { PrototypeSwitcher, type ProtoVariant, StartVariant } from "./StartPrototype";
 
 export type ReadingValues = { date: string; km: string };
 
@@ -24,7 +26,10 @@ export function VehicleHistory({
   categories,
   filter,
   today,
+  proto,
 }: {
+  /** PROTOTYPE (#32): which start-block variant to show, and the notice after a previewed save. */
+  proto?: { variant: ProtoVariant; hasOil: boolean; notice: Child; previewing: boolean };
   vehicle: Vehicle;
   /** What's due on this vehicle, for its full schedule. */
   due: VehicleDue;
@@ -60,7 +65,14 @@ export function VehicleHistory({
           {vehicle.name} added.
         </p>
       )}
-      {due.started ? (
+      {proto?.notice && (
+        <p class="notice" role="status">
+          {proto.notice}
+        </p>
+      )}
+      {proto && !due.started ? (
+        <StartVariant vehicleId={vehicle.id} vehicleName={vehicle.name} variant={proto.variant} hasOil={proto.hasOil} />
+      ) : due.started ? (
         <>
           <div class="actions">
             <a class="button" href={`/scan?vehicle=${vehicle.id}`}>
@@ -184,6 +196,7 @@ export function VehicleHistory({
           </ul>
         )}
       </section>
+      {proto && <PrototypeSwitcher vehicleId={vehicle.id} current={proto.variant} previewing={proto.previewing} />}
       <script src="/app.js" defer></script>
     </Layout>
   );

@@ -27,6 +27,21 @@ import { parseDateInput } from "./lib/dates";
 import { checkOdometer } from "./odometer";
 import { deletePhoto, photoProblem, putVehiclePhoto, uploadTooLarge } from "./receipts";
 import { PhotoTooLarge } from "./views/PhotoTooLarge";
+import { devLoginAllowed } from "./auth";
+import { isProtoVariant, oilNotice, type ProtoVariant, withOilBaseline } from "./views/StartPrototype";
+
+/** PROTOTYPE (#32): the start-block variant and a previewed (never saved) oil answer, local dev only. */
+type Proto = { variant: ProtoVariant; when: string | null; km: number | null };
+function protoOf(c: Context<AppEnv>): Proto | null {
+  if (!devLoginAllowed(c)) return null;
+  const v = c.req.query("variant");
+  const km = Number(c.req.query("km"));
+  return {
+    variant: isProtoVariant(v) ? v : "A",
+    when: c.req.query("preview") ?? null,
+    km: c.req.query("km") && Number.isInteger(km) ? km : null,
+  };
+}
 import { formValuesOf, parseDetails, parseItems, readDetails, readItems } from "./vehicle-form";
 import { ArchivedVehicles } from "./views/ArchivedVehicles";
 import { EditVehicle, isAddFrom, NewVehicle } from "./views/VehicleForm";
@@ -47,6 +62,7 @@ async function history(
   stamped: number | null = null,
   added = false,
   category: string | null = null,
+  proto: Proto | null = null,
 ) {
   const userId = c.get("userId");
   const [services, totals, { items, lastDone, readings }, used, own] = await Promise.all([
@@ -61,7 +77,9 @@ async function history(
   // A category no line uses can't be chosen: the page shows the whole history instead.
   const chosen = categories.find((cat) => cat === category) ?? null;
   const categoryLines = chosen ? await listCategoryLines(c.env.DB, userId, vehicle.id, chosen) : [];
-  const due = vehicleDue({ vehicle, items, lastDone, readings }, c.get("today"));
+  const shownItems = proto?.when ? withOilBaseline(items, proto.when, proto.km, c.get("today")) : items;
+  const due = vehicleDue({ vehicle, items: shownItems, lastDone, readings }, c.get("today"));
+  const changed = shownItems !== items;
   const manualReadings = readings.filter((r) => r.source === "manual").reverse();
   return (
     <VehicleHistory
@@ -77,6 +95,20 @@ async function history(
       categories={categories}
       filter={chosen === null ? null : { category: chosen, lines: categoryLines }}
       today={c.get("today")}
+      proto={
+        proto
+          ? {
+              variant: proto.variant,
+              hasOil: items.some((i) => i.name === "Engine oil"),
+              previewing: proto.when !== null,
+              notice: changed
+                ? oilNotice(due.items.find((i) => i.name === "Engine oil"), vehicle.id)
+                : proto.when !== null
+                  ? "Nothing saved: no date or km given. (Prototype: nothing is ever stored.)"
+                  : null,
+            }
+          : undefined
+      }
     />
   );
 }
@@ -126,8 +158,18 @@ export function vehicleRoutes() {
         Number.isInteger(stamped) ? stamped : null,
         c.req.query("added") === "1",
         c.req.query("category") ?? null,
+        protoOf(c),
       ),
     );
+  });
+
+  // PROTOTYPE (#32): a stub that stores nothing; it sends the answer back to be previewed.
+  routes.post("/vehicles/:id{[0-9]+}/prototype-oil", async (c) => {
+    const body = await c.req.parseBody();
+    const q = new URLSearchParams({ variant: String(body.variant ?? "A"), preview: String(body.when ?? "unsure") });
+    const km = String(body.km ?? "").replace(/[,\s]/g, "");
+    if (km) q.set("km", km);
+    return c.redirect(`/vehicles/${c.req.param("id")}?${q}`, 302);
   });
 
   routes.post("/vehicles/:id{[0-9]+}/readings", async (c) => {
