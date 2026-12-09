@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { pageScript } from "./analytics";
 import type { AppEnv } from "./app-types";
-import { authRoutes, devLoginAllowed, SESSION_COOKIE } from "./auth";
+import { authRoutes, devLoginAllowed, endSession, SESSION_COOKIE } from "./auth";
 import { inBackground } from "./background";
 import { dashboardRoutes } from "./dashboard";
 import { todayKL } from "./lib/dates";
@@ -15,6 +15,7 @@ import { reminderRoutes, reminderSender, vapidOf } from "./reminder-devices";
 import { markSeen, runReminders } from "./reminders";
 import { scanRoutes } from "./scan";
 import { serviceRoutes } from "./services";
+import { userExists } from "./users";
 import { vehicleRoutes } from "./vehicles";
 import { Login } from "./views/Login";
 import { Privacy } from "./views/Privacy";
@@ -54,7 +55,10 @@ export function createApp(deps: AppDeps = {}) {
 
   app.use("*", async (c, next) => {
     const userId = await verifySession(getCookie(c, SESSION_COOKIE), c.env.SESSION_SECRET);
+    // A missing or invalid cookie has nothing worth clearing.
     if (userId === null) return c.redirect("/login", 302);
+    // A validly signed cookie can outlive its Owner (ADR 0003): clear it rather than serve a missing account.
+    if (!(await userExists(c.env.DB, userId))) return endSession(c);
     c.set("userId", userId);
     c.set("today", todayKL(deps.now?.() ?? new Date()));
     await next();

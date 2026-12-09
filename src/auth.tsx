@@ -87,6 +87,12 @@ function cookieOptions(c: Context<AppEnv>, path: string) {
   return { httpOnly: true, secure: new URL(c.req.url).protocol === "https:", sameSite: "Lax", path } as const;
 }
 
+/** Clears the session cookie and sends the browser to sign-in. */
+export function endSession(c: Context<AppEnv>): Response {
+  deleteCookie(c, SESSION_COOKIE, cookieOptions(c, "/"));
+  return c.redirect("/login", 302);
+}
+
 export function authRoutes(fetchFn: typeof fetch = fetch) {
   const routes = new Hono<AppEnv>();
 
@@ -151,10 +157,7 @@ export function authRoutes(fetchFn: typeof fetch = fetch) {
     return c.redirect("/", 302);
   });
 
-  routes.post("/logout", (c) => {
-    deleteCookie(c, SESSION_COOKIE, cookieOptions(c, "/"));
-    return c.redirect("/login", 302);
-  });
+  routes.post("/logout", endSession);
 
   return routes;
 }

@@ -63,3 +63,17 @@ _Avoid_: Final warning
 **Reminder**:
 The one message a day an owner receives, without opening Lejar, listing what entered Due soon, became Overdue or reached its Last call since the last one. It goes to every device the owner turned reminders on for. Each status is told once per Due point, and only when it changed out of the owner's sight: one already showing when reminders were turned on, or when the Due point was set, is not told. Archived vehicles and Unknown items never appear.
 _Avoid_: Notification, alert, push
+
+### Owner and their data
+
+**Owner**:
+The person who signed in with Google and whose vehicles, Services and reminders these are. Every record in Lejar belongs to exactly one Owner, and no Owner sees another's.
+_Avoid_: User, account holder, customer
+
+**Data export**:
+A download an Owner takes of everything they entered: every vehicle (archived ones too) with its Services, Service lines, Odometer readings, Schedule items, Baselines, Renewals and own Categories, plus every receipt photo and Vehicle photo. It doesn't include usage analytics, which hold nothing the Owner entered.
+_Avoid_: Backup, download, takeout
+
+**Account deletion**:
+An Owner permanently removing themselves and everything that belongs to them, usage analytics included. It takes effect at once and can't be undone; signing in again with the same Google account starts a new, empty Owner.
+_Avoid_: Closing the account, deactivation
