@@ -28,3 +28,8 @@ export async function getUserEmail(db: D1Database, userId: number): Promise<stri
   const row = await db.prepare("SELECT email FROM users WHERE id = ?").bind(userId).first<{ email: string }>();
   return row?.email ?? null;
 }
+
+/** Whether a user still exists: a session for one that doesn't (deleted, see ADR 0003) must not be honoured. */
+export async function userExists(db: D1Database, userId: number): Promise<boolean> {
+  return (await db.prepare("SELECT 1 FROM users WHERE id = ?").bind(userId).first()) !== null;
+}
