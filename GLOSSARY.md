@@ -40,6 +40,10 @@ _Avoid_: Car photo, cover photo, gallery
 One recurring job on a vehicle's schedule, such as Engine oil or Brake fluid, due every so many km and/or months from its baseline or from the last Service line that reset it. Each vehicle has its own.
 _Avoid_: Service item, task, maintenance item
 
+**Baseline**:
+The owner's rough recollection of when a Schedule item was last done, as a date, a km, or both. It counts only until a Service line resets the item. It is never a Service and never appears in the history.
+_Avoid_: Estimate, starting point, initial service
+
 **Renewal**:
 A road tax or insurance period on a vehicle, known only by its expiry date. The owner renews it by recording the new expiry date; no Service line resets it. Not a Schedule item, even when listed alongside them.
 _Avoid_: Expiry, document, schedule item

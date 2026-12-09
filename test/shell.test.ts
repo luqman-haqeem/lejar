@@ -103,9 +103,10 @@ describe("vehicle page schedule", () => {
     expect(await page("/", user)).toContain(`href="/vehicles/${car}#schedule"`);
   });
 
-  it("puts scanning a receipt first", async () => {
+  it("puts scanning a receipt first once the schedule has started", async () => {
     const user = await makeUser();
     const car = await addCar(user);
+    await startSchedule(car);
     const html = await page(`/vehicles/${car}`, user);
     expect(html).toContain(`<a class="button" href="/scan?vehicle=${car}">`);
     expect(html).toContain(`<a class="secondary" href="/services/new?vehicle=${car}">`);

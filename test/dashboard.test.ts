@@ -14,7 +14,8 @@ describe("empty dashboard", () => {
     const html = await res.text();
     expect(html).toContain("Add your first vehicle");
     expect(html).toContain('href="/vehicles/new?from=home"');
-    expect(html).toContain("Scan its last service receipt");
+    expect(html).toContain("Say when the oil was last changed");
+    expect(html).toContain("Or scan the last receipt");
   });
 
   it("shows a new vehicle as one start row instead of a column of unknowns", async () => {

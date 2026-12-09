@@ -190,10 +190,13 @@ function VehiclePhoto({ photoKey, errors }: { photoKey: string | null; errors: F
 
 export function NewVehicle({
   values,
+  odometer = "",
   errors = {},
   from = "profile",
 }: {
   values: DetailValues;
+  /** The optional "Odometer now" km, as typed: saved as today's Odometer reading, not a vehicle detail. */
+  odometer?: string;
   errors?: FormErrors;
   /**
    * Where the user came from: Home's first-vehicle button, Profile, or the Scan tab with no vehicle yet
@@ -216,6 +219,18 @@ export function NewVehicle({
       <form method="post" action="/vehicles" enctype="multipart/form-data" class="vehicle-form" data-busy="Adding…">
         {from !== "profile" && <input type="hidden" name="from" value={from} />}
         <Details d={values} errors={errors} picks />
+        <Field
+          label="Odometer now (km)"
+          name="odometer_km"
+          value={odometer}
+          errors={errors}
+          placeholder="Optional"
+          inputmode="numeric"
+          hint="odometer-hint"
+        />
+        <p class="field-hint" id="odometer-hint">
+          Lets the app tell when items are due by km.
+        </p>
         <VehiclePhoto photoKey={null} errors={errors} />
         <p class="hint">It starts with a typical service schedule for its type. You can adjust it any time.</p>
         <button type="submit" class="button">

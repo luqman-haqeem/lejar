@@ -10,10 +10,12 @@ import {
   getVehicle,
   listArchivedVehicles,
   listItems,
+  listReadings,
   listCategoryLines,
   listOwnCategoryNames,
   listServices,
   setArchived,
+  setBaselines,
   setVehiclePhoto,
   updateVehicle,
   usedCategories,
@@ -24,12 +26,14 @@ import {
 import { type Body, type FormErrors, parseCount, readFields } from "./form";
 import { CATEGORIES } from "./lib/categories";
 import { parseDateInput } from "./lib/dates";
-import { checkOdometer } from "./odometer";
+import { oilChoiceDate, oilItems } from "./lib/last-oil";
+import { baselineKmProblem, checkOdometer } from "./odometer";
 import { deletePhoto, photoProblem, putVehiclePhoto, uploadTooLarge } from "./receipts";
 import { PhotoTooLarge } from "./views/PhotoTooLarge";
 import { formValuesOf, parseDetails, parseItems, readDetails, readItems } from "./vehicle-form";
 import { ArchivedVehicles } from "./views/ArchivedVehicles";
 import { EditVehicle, isAddFrom, NewVehicle } from "./views/VehicleForm";
+import type { OilValues } from "./views/StartBlock";
 import { type ReadingValues, VehicleHistory } from "./views/VehicleHistory";
 
 
@@ -39,16 +43,23 @@ const chosenPhoto = (body: Body) => (body.photo instanceof File && body.photo.si
 /** A form post too big to hold an acceptable photo is refused before it's read. */
 const tooLarge = (c: Context<AppEnv>) => c.html(<PhotoTooLarge />, 413);
 
-async function history(
-  c: Context<AppEnv>,
-  vehicle: Vehicle,
-  reading: ReadingValues,
-  errors: FormErrors = {},
-  stamped: number | null = null,
-  added = false,
-  category: string | null = null,
-) {
+type PageOptions = {
+  /** The odometer reading form, as typed, and its errors. */
+  reading?: ReadingValues;
+  errors?: FormErrors;
+  /** A visit just saved: its stamp is struck as the page opens. */
+  stamped?: number | null;
+  added?: boolean;
+  category?: string | null;
+  /** The oil question's km, as typed, and its errors. */
+  oil?: OilValues;
+  /** The oil question was just answered: say when Engine oil is now due. */
+  oilSaved?: boolean;
+};
+
+async function history(c: Context<AppEnv>, vehicle: Vehicle, opts: PageOptions = {}) {
   const userId = c.get("userId");
+  const today = c.get("today");
   const [services, totals, { items, lastDone, readings }, used, own] = await Promise.all([
     listServices(c.env.DB, userId, vehicle.id),
     yearTotals(c.env.DB, userId, vehicle.id),
@@ -59,10 +70,11 @@ async function history(
   // Built-in categories first, then the owner's own, as on a line's picker.
   const categories = [...CATEGORIES, ...own].filter((cat) => used.includes(cat));
   // A category no line uses can't be chosen: the page shows the whole history instead.
-  const chosen = categories.find((cat) => cat === category) ?? null;
+  const chosen = categories.find((cat) => cat === opts.category) ?? null;
   const categoryLines = chosen ? await listCategoryLines(c.env.DB, userId, vehicle.id, chosen) : [];
-  const due = vehicleDue({ vehicle, items, lastDone, readings }, c.get("today"));
+  const due = vehicleDue({ vehicle, items, lastDone, readings }, today);
   const manualReadings = readings.filter((r) => r.source === "manual").reverse();
+  const oilId = oilItems(items)[0]?.id;
   return (
     <VehicleHistory
       vehicle={vehicle}
@@ -70,13 +82,15 @@ async function history(
       services={services}
       totals={totals}
       manualReadings={manualReadings}
-      reading={reading}
-      errors={errors}
-      stamped={stamped}
-      added={added}
+      reading={opts.reading ?? { date: today, km: "" }}
+      errors={opts.errors}
+      stamped={opts.stamped ?? null}
+      added={opts.added}
       categories={categories}
       filter={chosen === null ? null : { category: chosen, lines: categoryLines }}
-      today={c.get("today")}
+      oil={oilId === undefined ? null : (opts.oil ?? { km: "", errors: {} })}
+      oilSaved={opts.oilSaved ? (due.items.find((i) => i.itemId === oilId) ?? null) : null}
+      today={today}
     />
   );
 }
@@ -99,16 +113,26 @@ export function vehicleRoutes() {
     const from = isAddFrom(body.from) ? body.from : "profile";
     const values = readDetails(body);
     const details = parseDetails(values, c.get("today"));
+    const { odometer_km: odometer } = readFields(body, ["odometer_km"]);
+    const km = parseCount(odometer, 0, 10_000_000);
+    const errors: FormErrors = {
+      ...(details.ok ? {} : details.errors),
+      ...(km === undefined ? { odometer_km: "Odometer must be a whole number of km." } : {}),
+    };
     const file = chosenPhoto(body);
     const problem = file && photoProblem(file);
     if (problem) {
-      const errors = { photo: problem.message, ...(details.ok ? {} : details.errors) };
-      return c.html(<NewVehicle values={values} errors={errors} from={from} />, problem.status);
+      return c.html(
+        <NewVehicle values={values} odometer={odometer} errors={{ photo: problem.message, ...errors }} from={from} />,
+        problem.status,
+      );
     }
-    if (!details.ok) return c.html(<NewVehicle values={values} errors={details.errors} from={from} />, 400);
+    if (!details.ok || km === undefined)
+      return c.html(<NewVehicle values={values} odometer={odometer} errors={errors} from={from} />, 400);
 
     const userId = c.get("userId");
     const id = await createVehicle(c.env.DB, userId, details.value);
+    if (km !== null) await addReading(c.env.DB, userId, id, c.get("today"), km);
     if (file) await setVehiclePhoto(c.env.DB, userId, id, await putVehiclePhoto(c.env.RECEIPTS, userId, file));
     return c.redirect(from === "scan" ? `/scan?vehicle=${id}` : `/vehicles/${id}?added=1`, 302);
   });
@@ -118,16 +142,40 @@ export function vehicleRoutes() {
     if (!vehicle) return notFound(c);
     const stamped = Number(c.req.query("stamped"));
     return c.html(
-      await history(
-        c,
-        vehicle,
-        { date: c.get("today"), km: "" },
-        {},
-        Number.isInteger(stamped) ? stamped : null,
-        c.req.query("added") === "1",
-        c.req.query("category") ?? null,
-      ),
+      await history(c, vehicle, {
+        stamped: Number.isInteger(stamped) ? stamped : null,
+        added: c.req.query("added") === "1",
+        category: c.req.query("category") ?? null,
+        oilSaved: c.req.query("oil") === "1",
+      }),
     );
+  });
+
+  // The start block's oil question: one tap sets the Baseline on Engine oil (and an Oil filter on the
+  // same interval). "Not sure" with no km saves nothing; nothing records that it was skipped.
+  routes.post("/vehicles/:id{[0-9]+}/oil", async (c) => {
+    const userId = c.get("userId");
+    const vehicle = await getVehicle(c.env.DB, userId, Number(c.req.param("id")));
+    if (!vehicle) return notFound(c);
+
+    const { when, oil_km: typed } = readFields(await c.req.parseBody(), ["when", "oil_km"]);
+    const refuse = async (message: string, status: 400 | 422) =>
+      c.html(await history(c, vehicle, { oil: { km: typed, errors: { oil_km: message } } }), status);
+    const km = parseCount(typed, 0, 10_000_000);
+    if (km === undefined) return refuse("Enter the km as a whole number, or leave it blank.", 400);
+
+    const date = oilChoiceDate(when, c.get("today"));
+    const data = await vehicleDueData(c.env.DB, userId, vehicle.id);
+    const targets = oilItems(data.items);
+    // Once started (say, answered in another tab), the question is gone: never overwrite what's set.
+    const started = vehicleDue({ vehicle, ...data }, c.get("today")).started;
+    if (started || targets.length === 0 || (date === null && km === null))
+      return c.redirect(`/vehicles/${vehicle.id}`, 302);
+    const problem = km !== null && baselineKmProblem(data.readings, km);
+    if (problem) return refuse(`Engine oil: ${problem}`, 422);
+
+    await setBaselines(c.env.DB, vehicle.id, targets.map((i) => i.id), date, km);
+    return c.redirect(`/vehicles/${vehicle.id}?oil=1`, 302);
   });
 
   routes.post("/vehicles/:id{[0-9]+}/readings", async (c) => {
@@ -141,10 +189,10 @@ export function vehicleRoutes() {
     else if (date > c.get("today")) errors.date = "The reading date can't be in the future.";
     const km = parseCount(values.km, 0, 10_000_000);
     if (km == null) errors.km = "Enter the odometer reading in whole km.";
-    if (Object.keys(errors).length > 0) return c.html(await history(c, vehicle, values, errors), 400);
+    if (Object.keys(errors).length > 0) return c.html(await history(c, vehicle, { reading: values, errors }), 400);
 
     const conflict = await checkOdometer(c.env.DB, c.get("userId"), vehicle.id, date!, km!);
-    if (conflict) return c.html(await history(c, vehicle, values, { km: conflict }), 422);
+    if (conflict) return c.html(await history(c, vehicle, { reading: values, errors: { km: conflict } }), 422);
 
     await addReading(c.env.DB, c.get("userId"), vehicle.id, date!, km!);
     return c.redirect(`/vehicles/${vehicle.id}`, 302);
@@ -184,7 +232,8 @@ export function vehicleRoutes() {
     // The type is fixed at creation: the schedule was seeded for it, and due-soon thresholds depend on it.
     const values = { details: { ...readDetails(body), type: vehicle.type }, items: readItems(body) };
     const details = parseDetails(values.details, c.get("today"));
-    const items = parseItems(values.items, c.get("today"));
+    const [readings, saved] = await Promise.all([listReadings(c.env.DB, userId, id), listItems(c.env.DB, userId, id)]);
+    const items = parseItems(values.items, c.get("today"), { readings, saved });
     const file = chosenPhoto(body);
     const problem = file && photoProblem(file);
     if (!details.ok || !items.ok || problem) {

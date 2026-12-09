@@ -50,3 +50,8 @@ export function addMonths(iso: string, n: number): string {
 export function daysBetween(a: string, b: string): number {
   return Math.round((utc(b) - utc(a)) / 86_400_000);
 }
+
+/** Adds whole days (negative to go back). */
+export function addDays(iso: string, n: number): string {
+  return isoOf(new Date(utc(iso) + n * 86_400_000));
+}

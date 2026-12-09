@@ -552,3 +552,12 @@ fieldset[tabindex]:focus { outline: none; }
 /* Vehicle form: the current photo above the picker. */
 .vehicle-photo-current { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
 .vehicle-photo-current .vehicle-photo { width: 6rem; height: 6rem; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--rule); }
+
+/* The start block's oil question: one tap per rough choice. */
+.oil-question .field { margin: 0.5rem 0 0.25rem; }
+.oil-choices { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.75rem 0 0.25rem; }
+.oil-choices .secondary { width: 100%; min-height: 3rem; justify-content: flex-start; text-align: left; padding: 0 1rem; }
+.oil-choices .link { align-self: flex-start; min-height: 2.75rem; }
+.start .start-alt { margin: 0.5rem 0 0.4rem; font-size: 0.92rem; color: var(--muted); }
+.start-more { margin: 0 0 2rem; }
+.start-more > summary { cursor: pointer; color: var(--muted); font-size: 0.92rem; padding: 0.6rem 0; min-height: 2.75rem; }

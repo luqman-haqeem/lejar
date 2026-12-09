@@ -1,6 +1,8 @@
 import { DETAIL_COLUMNS, type ItemInput, type ServiceItem, type Vehicle, type VehicleDetails } from "./db";
 import { type Body, type FormErrors, isBlankRow, optionalDate, type Parsed, parseCount, readFields, readRows, toField } from "./form";
+import type { KmReading } from "./lib/due";
 import { isVehicleType, type VehicleType } from "./lib/templates";
+import { baselineKmProblem } from "./odometer";
 
 // The vehicle form posts flat fields: the details by name, and schedule rows as
 // "item.<n>.<field>" (id, name, km, months, baseline_date, baseline_km, remove).
@@ -77,9 +79,15 @@ export function parseDetails(d: DetailValues, today: string): Parsed<VehicleDeta
 
 /**
  * Rows ticked "remove" and blank new rows are dropped. Every kept row needs a name and at least one
- * interval. A baseline ("last done roughly here") can't be in the future.
+ * interval. A baseline ("last done roughly here") can't be in the future, nor a changed baseline km
+ * above the vehicle's latest Odometer reading (one already saved is left alone, so it can't block
+ * other edits after a lower reading).
  */
-export function parseItems(rows: ItemValues[], today: string): Parsed<ItemInput[]> {
+export function parseItems(
+  rows: ItemValues[],
+  today: string,
+  odometer: { readings: KmReading[]; saved: readonly ServiceItem[] } = { readings: [], saved: [] },
+): Parsed<ItemInput[]> {
   const errors: FormErrors = {};
   const items: ItemInput[] = [];
 
@@ -104,6 +112,9 @@ export function parseItems(rows: ItemValues[], today: string): Parsed<ItemInput[
       errors[key("baseline_date")] = `${label}: last done date can't be in the future.`;
     const baselineKm = parseCount(r.baseline_km, 0, 10_000_000);
     if (baselineKm === undefined) errors[key("baseline_km")] = `${label}: last done km must be a whole number.`;
+    const savedKm = odometer.saved.find((i) => String(i.id) === r.id)?.baseline_km;
+    const kmProblem = baselineKm != null && baselineKm !== savedKm && baselineKmProblem(odometer.readings, baselineKm);
+    if (kmProblem) errors[key("baseline_km")] = `${label}: ${kmProblem}`;
 
     const id = isNew ? undefined : Number(r.id);
     items.push({
