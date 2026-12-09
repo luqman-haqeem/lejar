@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { deleteAccount } from "./account-deletion";
-import { track } from "./analytics";
+import { analyticsOn, track } from "./analytics";
 import type { AppEnv } from "./app-types";
 import { clearSession } from "./auth";
 import { exportZip } from "./data-export";
@@ -11,7 +11,7 @@ import { notFound } from "./http";
 import { categoryNameProblem } from "./lib/categories";
 import { countReminderDevices } from "./reminder-devices";
 import { getUserEmail } from "./users";
-import { CONFIRM_WORD_WRONG, DELETE_FAILED, DeleteAccount, Goodbye } from "./views/DeleteAccount";
+import { CONFIRM_WORD, DeleteAccount, Goodbye } from "./views/DeleteAccount";
 import { categoryKey, type FailedRename, linesLabel, Profile } from "./views/Profile";
 
 /** The profile page, with errors from a failed rename or delete of one of the owner's categories. */
@@ -63,19 +63,19 @@ export function profileRoutes(now: () => Date = () => new Date()) {
   });
 
   // Account deletion: the confirm page, then the delete itself once the Owner has typed "delete".
-  routes.get("/account/delete", (c) => c.html(<DeleteAccount />));
+  routes.get("/account/delete", (c) => c.html(<DeleteAccount analytics={analyticsOn(c)} />));
 
   routes.post("/account/delete", async (c) => {
     const body = await c.req.parseBody();
     const typed = typeof body.confirm === "string" ? body.confirm : "";
-    if (typed.trim().toLowerCase() !== "delete") {
-      return c.html(<DeleteAccount error={CONFIRM_WORD_WRONG} typed={typed} />, 400);
+    if (typed.trim().toLowerCase() !== CONFIRM_WORD) {
+      return c.html(<DeleteAccount analytics={analyticsOn(c)} typed={typed} wrongWord />, 400);
     }
     if (!(await deleteAccount(c.env, c.get("userId"), now()))) {
-      return c.html(<DeleteAccount error={DELETE_FAILED} typed={typed} />, 500);
+      return c.html(<DeleteAccount analytics={analyticsOn(c)} typed={typed} failed />, 500);
     }
     clearSession(c);
-    c.set("analyticsReset", true);
+    c.set("accountDeleted", true);
     return c.html(<Goodbye />);
   });
 

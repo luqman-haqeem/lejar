@@ -11,6 +11,17 @@ import { makeUser, postForm, sessionHeaders } from "./helpers";
 // row and photo that belongs to the Owner and queues the PostHog purge.
 
 const app = createApp({ now: () => new Date("2026-11-18T02:00:00Z") });
+/** Bindings with analytics on: vitest.config.ts sets ANALYTICS_ID_SECRET but leaves POSTHOG_KEY empty. */
+const analyticsOn: Cloudflare.Env = { ...env, POSTHOG_KEY: "phc_test_key", POSTHOG_HOST: "https://ph.test" };
+
+/** Confirms the deletion as the Owner, against `bindings`. */
+async function confirmDeletion(user: number, bindings: Cloudflare.Env = env, word = "delete") {
+  return app.request(
+    "/account/delete",
+    { method: "POST", headers: await sessionHeaders(user), body: new URLSearchParams({ confirm: word }) },
+    bindings,
+  );
+}
 
 /** Stores a photo in R2 under the Owner's prefix and returns its key. */
 async function putPhoto(prefix: "receipts" | "vehicle-photos", userId: number) {
@@ -82,10 +93,26 @@ async function idsOf(user: number) {
   };
 }
 
+/** Every table that holds an Owner's rows. A new one must be added here, and to the deletion. */
+const OWNED_TABLES = [
+  "users",
+  "vehicles",
+  "service_items",
+  "services",
+  "service_lines",
+  "odometer_readings",
+  "reminder_marks",
+  "categories",
+  "scan_usage",
+  "reminder_devices",
+  "reminder_runs",
+] as const;
+type OwnedTable = (typeof OWNED_TABLES)[number];
+
 /** How many rows in each table belong to the Owner whose vehicles and Services are `ids`. */
 async function rowsOf(user: number, ids: Awaited<ReturnType<typeof idsOf>>) {
   const own = `vehicle_id IN (${ids.vehicles})`;
-  const counts: Record<string, string> = {
+  const counts: Record<OwnedTable, string> = {
     users: "SELECT COUNT(*) AS n FROM users WHERE id = ?1",
     vehicles: "SELECT COUNT(*) AS n FROM vehicles WHERE user_id = ?1",
     service_items: `SELECT COUNT(*) AS n FROM service_items WHERE ${own}`,
@@ -128,6 +155,10 @@ describe("the confirm page", () => {
     expect(html).toContain('href="/data-export"');
     expect(html).toContain('action="/account/delete"');
     expect(html).toContain('name="confirm"');
+    expect(html).not.toContain("PostHog");
+
+    const withAnalytics = await app.request("/account/delete", { headers: await sessionHeaders(user) }, analyticsOn);
+    expect(await withAnalytics.text()).toContain("the usage data Lejar sent to PostHog");
   });
 
   it("deletes nothing and shows an error when the word isn't delete", async () => {
@@ -142,6 +173,16 @@ describe("the confirm page", () => {
 });
 
 describe("deleting the account", () => {
+  it("knows every table that can hold an Owner's rows", async () => {
+    // Any table keyed to a user, vehicle or Service holds an Owner's rows, so deletion must clear it.
+    const { results } = await env.DB.prepare(
+      `SELECT DISTINCT m.name FROM sqlite_master m, pragma_table_info(m.name) c
+       WHERE m.type = 'table' AND c.name IN ('user_id', 'vehicle_id', 'service_id')`,
+    ).all<{ name: string }>();
+    const keyed = results.map((r) => r.name).filter((name) => !name.startsWith("_cf_"));
+    expect([...keyed, "users"].sort()).toEqual([...OWNED_TABLES].sort());
+  });
+
   it("leaves no row of the Owner's in any table, and another Owner's rows untouched", async () => {
     const user = await ownerWithEverything();
     const other = await ownerWithEverything("other@example.com");
@@ -194,11 +235,7 @@ describe("deleting the account", () => {
           ? () => Promise.reject(new Error("R2 down"))
           : Reflect.get(bucket, prop).bind(bucket),
     });
-    const res = await app.request(
-      "/account/delete",
-      { method: "POST", headers: await sessionHeaders(user), body: new URLSearchParams({ confirm: "delete" }) },
-      { ...env, RECEIPTS: failing },
-    );
+    const res = await confirmDeletion(user, { ...env, RECEIPTS: failing });
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("Account deleted");
     expect(await count("SELECT COUNT(*) AS n FROM users WHERE id = ?", user)).toBe(0);
@@ -214,7 +251,7 @@ describe("the PostHog purge queue", () => {
   it("queues the Owner's analytics id, never their user id or email", async () => {
     const user = await makeUser("queued@example.com");
     const id = await analyticsId(user, SECRET);
-    await postForm(app, "/account/delete", user, { confirm: "delete" });
+    await confirmDeletion(user, analyticsOn);
 
     const row = (await queued()).find((r) => r.distinct_id === id);
     expect(row).toEqual({ distinct_id: id, queued_at: "2026-11-18T02:00:00.000Z", set_sent_at: null, attempts: 0 });
@@ -223,18 +260,20 @@ describe("the PostHog purge queue", () => {
     expect(Object.values(row!)).not.toContain("queued@example.com");
   });
 
-  it("queues nothing when analytics are off", async () => {
-    const before = (await queued()).length;
-    const user = await makeUser();
-    const res = await app.request(
-      "/account/delete",
-      { method: "POST", headers: await sessionHeaders(user), body: new URLSearchParams({ confirm: "delete" }) },
-      { ...env, ANALYTICS_ID_SECRET: "" },
-    );
-    expect(res.status).toBe(200);
-    expect(await queued()).toHaveLength(before);
-    expect(await count("SELECT COUNT(*) AS n FROM users WHERE id = ?", user)).toBe(0);
-  });
+  // Off is either half missing: with no project key no event was ever sent, so there is nothing to purge.
+  for (const [off, bindings] of [
+    ["no project key", env],
+    ["no id secret", { ...analyticsOn, ANALYTICS_ID_SECRET: "" }],
+  ] as const) {
+    it(`queues nothing when analytics are off (${off})`, async () => {
+      const before = (await queued()).length;
+      const user = await makeUser();
+      const res = await confirmDeletion(user, bindings);
+      expect(res.status).toBe(200);
+      expect(await queued()).toHaveLength(before);
+      expect(await count("SELECT COUNT(*) AS n FROM users WHERE id = ?", user)).toBe(0);
+    });
+  }
 });
 
 describe("a deletion that fails", () => {
@@ -247,11 +286,7 @@ describe("a deletion that fails", () => {
       get: (db, prop) =>
         prop === "batch" ? () => Promise.reject(new Error("D1 down")) : Reflect.get(db, prop).bind(db),
     });
-    const res = await app.request(
-      "/account/delete",
-      { method: "POST", headers: await sessionHeaders(user), body: new URLSearchParams({ confirm: "delete" }) },
-      { ...env, DB: failing },
-    );
+    const res = await confirmDeletion(user, { ...analyticsOn, DB: failing });
     expect(res.status).toBe(500);
     expect(await res.text()).toContain("nothing was deleted");
     expect(res.headers.get("set-cookie")).toBeNull();
@@ -274,7 +309,7 @@ describe("after the deletion", () => {
     const res = await tracked.request(
       "/account/delete",
       { method: "POST", headers: await sessionHeaders(user), body: new URLSearchParams({ confirm: "delete" }) },
-      { ...env, POSTHOG_KEY: "phc_test_key", POSTHOG_HOST: "https://ph.test" },
+      analyticsOn,
     );
     const html = await res.text();
     expect(html).toContain("Account deleted");

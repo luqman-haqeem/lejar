@@ -74,12 +74,20 @@ export async function deletePhoto(bucket: R2Bucket, key: string | null): Promise
  */
 export async function deleteOwnerPhotos(bucket: R2Bucket, userId: number): Promise<void> {
   for (const prefix of [ownPrefix(userId), ownPrefix(userId, VEHICLE_PREFIX)]) {
-    let cursor: string | undefined;
-    do {
-      const page = await bucket.list({ prefix, cursor });
-      if (page.objects.length) await bucket.delete(page.objects.map((o) => o.key));
-      cursor = page.truncated ? page.cursor : undefined;
-    } while (cursor);
+    for await (const objects of listPages(bucket, prefix)) {
+      if (objects.length) await bucket.delete(objects.map((o) => o.key));
+    }
+  }
+}
+
+/** The objects under `prefix`, a page (up to 1,000) at a time, for at most `maxPages` pages. */
+async function* listPages(bucket: R2Bucket, prefix: string, maxPages = Number.POSITIVE_INFINITY) {
+  let cursor: string | undefined;
+  for (let page = 0; page < maxPages; page++) {
+    const listing = await bucket.list({ prefix, cursor });
+    yield listing.objects;
+    if (!listing.truncated) return;
+    cursor = listing.cursor;
   }
 }
 
@@ -94,12 +102,8 @@ const CLEANUP_PAGES = 5;
 export async function cleanupOrphans(bucket: R2Bucket, db: D1Database, now = Date.now()): Promise<number> {
   const old: string[] = [];
   for (const prefix of [PREFIX, VEHICLE_PREFIX]) {
-    let cursor: string | undefined;
-    for (let page = 0; page < CLEANUP_PAGES; page++) {
-      const listing = await bucket.list({ prefix, cursor });
-      for (const o of listing.objects) if (now - o.uploaded.getTime() > ORPHAN_AGE_MS) old.push(o.key);
-      if (!listing.truncated) break;
-      cursor = listing.cursor;
+    for await (const objects of listPages(bucket, prefix, CLEANUP_PAGES)) {
+      for (const o of objects) if (now - o.uploaded.getTime() > ORPHAN_AGE_MS) old.push(o.key);
     }
   }
   if (old.length === 0) return 0;

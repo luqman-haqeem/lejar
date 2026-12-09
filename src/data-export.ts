@@ -1,5 +1,5 @@
 import { Zip, ZipPassThrough } from "fflate";
-import type { Reading, Service, ServiceItem, ServiceLine, Vehicle } from "./db";
+import { OWNER_VEHICLES, type Reading, type Service, type ServiceItem, type ServiceLine, type Vehicle } from "./db";
 import { fmtKm } from "./lib/km";
 import { fmtRM } from "./lib/money";
 
@@ -79,7 +79,7 @@ function groupBy<T>(rows: T[], key: (row: T) => number): Map<number, T[]> {
 
 /** Every row the export needs, all scoped to the Owner, in one round trip. */
 async function readOwnerRows(db: D1Database, userId: number) {
-  const own = "vehicle_id IN (SELECT id FROM vehicles WHERE user_id = ?1)";
+  const own = OWNER_VEHICLES;
   const [vehicles, items, services, lines, readings, categories] = await db.batch<unknown>([
     db.prepare("SELECT * FROM vehicles WHERE user_id = ?1 ORDER BY archived, name COLLATE NOCASE, id").bind(userId),
     db.prepare(`SELECT * FROM service_items WHERE ${own} ORDER BY sort, id`).bind(userId),

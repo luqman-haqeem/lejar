@@ -1,4 +1,5 @@
-import { analyticsId } from "./analytics";
+import { analyticsEnabled, analyticsId } from "./analytics";
+import { OWNER_VEHICLES } from "./db";
 import type { Env } from "./env";
 import { deleteOwnerPhotos } from "./receipts";
 
@@ -9,7 +10,7 @@ import { deleteOwnerPhotos } from "./receipts";
  * so child tables go first. The same batch queues the PostHog purge of `purgeDistinctId`, when there is one.
  */
 async function deleteOwnerRows(db: D1Database, userId: number, purgeDistinctId: string | null, now: Date) {
-  const own = "vehicle_id IN (SELECT id FROM vehicles WHERE user_id = ?1)";
+  const own = OWNER_VEHICLES;
   const deletes = [
     `DELETE FROM service_lines WHERE service_id IN (SELECT id FROM services WHERE ${own})`,
     `DELETE FROM odometer_readings WHERE ${own}`,
@@ -34,28 +35,28 @@ async function deleteOwnerRows(db: D1Database, userId: number, purgeDistinctId: 
   await db.batch([...deletes, ...queue]);
 }
 
-const message = (e: unknown) => (e instanceof Error ? e.message : e);
+const errorMessage = (e: unknown) => (e instanceof Error ? e.message : e);
 
 /**
  * Deletes the Owner: every row, then every photo. Returns false, with nothing deleted, when the rows couldn't
  * be. The photos are best effort: once no row refers to them, the orphan cleanup sweeps up any left behind.
- * With ANALYTICS_ID_SECRET set, the Owner's PostHog purge is queued under their distinct_id (ADR 0002); the
- * queue holds nothing else about them. Logs carry no personal data.
+ * With analytics on, the Owner's PostHog purge is queued under their distinct_id (ADR 0002); the queue holds
+ * nothing else about them. With analytics off nothing was ever sent, so nothing is queued. Logs carry no
+ * personal data.
  */
 export async function deleteAccount(env: Env, userId: number, now: Date): Promise<boolean> {
   // Worked out while the Owner it names still exists.
-  const secret = env.ANALYTICS_ID_SECRET;
-  const purgeDistinctId = secret ? await analyticsId(userId, secret) : null;
+  const purgeDistinctId = analyticsEnabled(env) ? await analyticsId(userId, env.ANALYTICS_ID_SECRET!) : null;
   try {
     await deleteOwnerRows(env.DB, userId, purgeDistinctId, now);
   } catch (e) {
-    console.error("account deletion failed", message(e));
+    console.error("account deletion failed", errorMessage(e));
     return false;
   }
   try {
     await deleteOwnerPhotos(env.RECEIPTS, userId);
   } catch (e) {
-    console.error("account deletion: photos not deleted", message(e));
+    console.error("account deletion: photos not deleted", errorMessage(e));
   }
   console.log("account deleted");
   return true;

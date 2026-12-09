@@ -7,6 +7,9 @@ import { TEMPLATES, type VehicleType } from "./lib/templates";
 /** Filters a table with a vehicle_id column to one vehicle of the user's. Binds (vehicleId, userId). */
 const OWNED_VEHICLE = "vehicle_id IN (SELECT id FROM vehicles WHERE id = ? AND user_id = ?)";
 
+/** Rows on any of the Owner's vehicles, archived ones too; the user id is bound as ?1. */
+export const OWNER_VEHICLES = "vehicle_id IN (SELECT id FROM vehicles WHERE user_id = ?1)";
+
 /** Which of the user's vehicles a query covers: one vehicle, or all those on the dashboard. */
 type Scope = { userId: number; vehicleId: number } | { userId: number; active: true };
 
