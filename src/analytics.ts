@@ -16,6 +16,7 @@ export type AnalyticsEvents = {
     | { source: "scan"; with_km: boolean; fields_prefilled: number; fields_changed: number; fields_left_blank: number };
   "receipt scanned": { read: boolean };
   "scan cap hit": { cap: "per_user" | "global" };
+  "data exported": Record<string, never>;
 };
 
 const enc = new TextEncoder();

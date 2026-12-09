@@ -218,6 +218,19 @@ export function Profile({
         <p class="sheet-note">Saved on this phone.</p>
       </section>
 
+      <section class="sheet" id="your-data">
+        <h2>Your data</h2>
+        <p class="sheet-note">
+          A ZIP of everything you entered: every vehicle, archived ones too, with its services, readings and
+          schedule, plus every receipt and vehicle photo.
+        </p>
+        <div class="sheet-actions">
+          <a class="secondary" href="/data-export" download>
+            Download my data
+          </a>
+        </div>
+      </section>
+
       <section class="sheet">
         <h2>Account</h2>
         <ul class="rows">

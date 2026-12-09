@@ -356,6 +356,28 @@ describe("what PostHog never gets", () => {
   });
 });
 
+describe("`data exported`", () => {
+  it("is sent with no properties each time the Owner downloads their data", async () => {
+    const { app, sent } = setup();
+    const user = await makeUser();
+    for (let i = 0; i < 2; i++) {
+      const res = await app.request("/data-export", { headers: await sessionHeaders(user) }, on);
+      expect(res.status).toBe(200);
+      await res.arrayBuffer();
+    }
+    const exported = only(sent, "data exported");
+    expect(exported.map(ours)).toEqual([{}, {}]);
+    expect(exported[0].distinct_id).toBe(await analyticsId(user, SECRET));
+  });
+
+  it("is not sent when analytics are off", async () => {
+    const { app, sent } = setup();
+    const user = await makeUser();
+    await (await app.request("/data-export", { headers: await sessionHeaders(user) }, env)).arrayBuffer();
+    expect(sent).toEqual([]);
+  });
+});
+
 describe("when PostHog is off or failing", () => {
   it("sends nothing and renders no script when POSTHOG_KEY isn't set", async () => {
     const { app, sent } = setup();

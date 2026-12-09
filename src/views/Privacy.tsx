@@ -67,7 +67,8 @@ export function Privacy({ contactEmail }: { contactEmail: string }) {
           <li>Where you tap, with the text on the screen hidden.</li>
           <li>
             When you sign up, add a vehicle, save a service (and whether it came from a scan and had an odometer
-            reading), scan a receipt (and whether it could be read), or reach the daily scan limit.
+            reading), scan a receipt (and whether it could be read), reach the daily scan limit, or download your
+            data.
           </li>
           <li>How many details a scan filled in, and how many of them you corrected: the numbers, not the details.</li>
           <li>Anything you type into the "Report a problem / suggest something" form.</li>
