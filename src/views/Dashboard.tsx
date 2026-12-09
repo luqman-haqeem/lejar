@@ -224,8 +224,8 @@ export function Dashboard({ vehicles, archivedCount }: { vehicles: VehicleDue[];
               <span class="step-note">About a minute</span>
             </li>
             <li>
-              <span class="step-name">Scan its last service receipt</span>
-              <span class="step-note">Sets when each item is next due</span>
+              <span class="step-name">Say when the oil was last changed</span>
+              <span class="step-note">Or scan the last receipt</span>
             </li>
             <li>
               <span class="step-name">See what's due</span>

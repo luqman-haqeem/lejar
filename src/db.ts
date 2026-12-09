@@ -154,6 +154,21 @@ export async function updateVehicle(
   return true;
 }
 
+/**
+ * Sets the same Baseline (date and km, either may be null) on some of the vehicle's items, in one batch.
+ * The caller has checked the vehicle is the user's; ids that aren't this vehicle's are skipped.
+ */
+export async function setBaselines(
+  db: D1Database,
+  vehicleId: number,
+  itemIds: number[],
+  date: string | null,
+  km: number | null,
+): Promise<void> {
+  const stmt = db.prepare("UPDATE service_items SET baseline_date = ?, baseline_km = ? WHERE id = ? AND vehicle_id = ?");
+  await db.batch(itemIds.map((id) => stmt.bind(date, km, id, vehicleId)));
+}
+
 /** The user's archived vehicles, by name. */
 export async function listArchivedVehicles(db: D1Database, userId: number): Promise<Vehicle[]> {
   const { results } = await db

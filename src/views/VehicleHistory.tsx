@@ -1,6 +1,7 @@
 import type { CategoryLine, Reading, Service, Vehicle, YearTotal } from "../db";
 import type { FormErrors } from "../form";
 import { fmtDate } from "../lib/dates";
+import type { ItemDue } from "../lib/due";
 import { fmtKm, fmtServiceKm } from "../lib/km";
 import { fmtOptionalRM, fmtRM } from "../lib/money";
 import { hasPartDetails, partSummary } from "../lib/parts";
@@ -8,6 +9,7 @@ import { ErrorSummary, Field } from "./fields";
 import { Cover, ScheduleList, type VehicleDue } from "./Dashboard";
 import { BackIcon } from "./icons";
 import { Layout } from "./Layout";
+import { Folded, OilSavedNotice, type OilValues, StartBlock } from "./StartBlock";
 
 export type ReadingValues = { date: string; km: string };
 
@@ -23,6 +25,8 @@ export function VehicleHistory({
   added = false,
   categories,
   filter,
+  oil,
+  oilSaved = null,
   today,
 }: {
   vehicle: Vehicle;
@@ -42,6 +46,10 @@ export function VehicleHistory({
   categories: readonly string[];
   /** The chosen category and its lines, newest first; null shows the whole history. */
   filter: { category: string; lines: CategoryLine[] } | null;
+  /** The oil question's km and errors; null when the vehicle has no Engine oil item to ask about. */
+  oil: OilValues | null;
+  /** Engine oil's due point, just after the oil question was answered. */
+  oilSaved?: ItemDue | null;
   today: string;
 }) {
   const justStamped = stamped !== null && services.some((s) => s.id === stamped);
@@ -80,25 +88,9 @@ export function VehicleHistory({
           </div>
         </>
       ) : (
-        <section class="start" aria-labelledby="start-title">
-          <h2 id="start-title">Start with the last service</h2>
-          <p>
-            Scan the receipt from {vehicle.name}'s last workshop visit. Its date, km and the work done set when engine
-            oil, filters and the rest are next due.
-          </p>
-          <div class="actions">
-            <a class="button" href={`/scan?vehicle=${vehicle.id}`}>
-              Scan receipt
-            </a>
-            <a class="secondary" href={`/services/new?vehicle=${vehicle.id}`}>
-              Log by hand
-            </a>
-          </div>
-          <a class="text-link" href={`/vehicles/${vehicle.id}/edit`}>
-            No receipt? Set last-done dates yourself
-          </a>
-        </section>
+        <StartBlock vehicleId={vehicle.id} vehicleName={vehicle.name} oil={oil} />
       )}
+      {oilSaved && <OilSavedNotice oil={oilSaved} vehicleId={vehicle.id} />}
 
       {justStamped && (
         <p class="notice" role="status">
@@ -106,6 +98,7 @@ export function VehicleHistory({
         </p>
       )}
 
+      <Folded folded={!due.started} open={Object.keys(errors).length > 0}>
       <section id="schedule" class="schedule-section">
         <h2>Schedule</h2>
         <div class="book-page ruled">
@@ -184,6 +177,7 @@ export function VehicleHistory({
           </ul>
         )}
       </section>
+      </Folded>
       <script src="/app.js" defer></script>
     </Layout>
   );

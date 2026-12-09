@@ -20,14 +20,13 @@ const schedule = async (vehicleId: number) =>
   (await itemsOf(vehicleId)).map((i) => [i.name, i.interval_km, i.interval_months]);
 
 describe("first run for a new vehicle", () => {
-  it("lands on the vehicle page with a confirmation and the scan-first start block", async () => {
+  it("lands on the vehicle page with a confirmation and the oil question", async () => {
     const user = await makeUser();
     const id = await addVehicle(user);
     const html = await (await app.request(`/vehicles/${id}?added=1`, { headers: await sessionHeaders(user) }, env)).text();
     expect(html).toContain("Myvi added.");
-    expect(html).toContain("Start with the last service");
+    expect(html).toContain("When was the oil last changed?");
     expect(html).toContain(`href="/scan?vehicle=${id}"`);
-    expect(html).toContain(`href="/vehicles/${id}/edit"`);
     expect(html).toContain("First stamp goes here");
   });
 
@@ -38,7 +37,7 @@ describe("first run for a new vehicle", () => {
     form["item.0.baseline_date"] = "2026-06-01";
     expect((await post(`/vehicles/${id}`, user, form)).status).toBe(302);
     const html = await (await app.request(`/vehicles/${id}`, { headers: await sessionHeaders(user) }, env)).text();
-    expect(html).not.toContain("Start with the last service");
+    expect(html).not.toContain("When was the oil last changed?");
   });
 
   it("goes on to Scan when the vehicle was added on the way there", async () => {
@@ -178,6 +177,35 @@ async function currentForm(vehicleId: number): Promise<Record<string, string>> {
 }
 
 describe("editing the schedule", () => {
+  it("refuses a last-done km above the latest odometer reading, and changes nothing", async () => {
+    const user = await makeUser();
+    const id = await post("/vehicles", user, { type: "car", name: "Myvi", odometer_km: "42000" }).then((r) =>
+      Number(r.headers.get("location")!.match(/^\/vehicles\/(\d+)/)![1]),
+    );
+    const form = await currentForm(id);
+    form["item.2.baseline_km"] = "50000";
+    const res = await post(`/vehicles/${id}`, user, form);
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("Air filter: last done km can&#39;t be above the latest odometer reading (42,000 km).");
+    expect((await itemsOf(id))[2].baseline_km).toBeNull();
+
+    form["item.2.baseline_km"] = "42000";
+    expect((await post(`/vehicles/${id}`, user, form)).status).toBe(302);
+  });
+
+  it("doesn't let an already-saved last-done km block other edits", async () => {
+    const user = await makeUser();
+    const id = await post("/vehicles", user, { type: "car", name: "Myvi", odometer_km: "42000" }).then((r) =>
+      Number(r.headers.get("location")!.match(/^\/vehicles\/(\d+)/)![1]),
+    );
+    const air = (await itemsOf(id))[2];
+    await env.DB.prepare("UPDATE service_items SET baseline_km = 50000 WHERE id = ?").bind(air.id).run();
+    const form = await currentForm(id);
+    form["item.2.baseline_km"] = "50000";
+    form.name = "Mum's Myvi";
+    expect((await post(`/vehicles/${id}`, user, form)).status).toBe(302);
+  });
+
   it("saves a changed interval, a new item and a removed item", async () => {
     const user = await makeUser();
     const id = await addVehicle(user);
