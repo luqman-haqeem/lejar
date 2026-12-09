@@ -1,5 +1,6 @@
 import type { ServiceItem, Vehicle } from "../db";
 import { type FormErrors, isBlankRow } from "../form";
+import { encodeScanPrefill, SCAN_PREFILL_FIELD, type ScanPrefill } from "../scan-accuracy";
 import type { LineValues, ServiceFormValues } from "../service-form";
 import { PhotoCapture } from "./capture";
 import { ErrorSummary, Field, FieldError, fieldId, RepeatableRows } from "./fields";
@@ -306,6 +307,7 @@ export function ServiceForm({
   saved = false,
   receiptKey = null,
   unread = [],
+  scanPrefill,
   notice,
   today,
   readings,
@@ -323,6 +325,8 @@ export function ServiceForm({
   receiptKey?: string | null;
   /** Field names a receipt scan couldn't read. */
   unread?: string[];
+  /** What a receipt scan filled in, carried in a hidden field for the scan-accuracy counts. */
+  scanPrefill?: ScanPrefill | null;
   /** A banner above the form, e.g. after a scan. */
   notice?: string;
   /** For telling a warranty that's still running from one that has expired. */
@@ -363,6 +367,7 @@ export function ServiceForm({
         data-busy="Saving…"
       >
         {isNew && <input type="hidden" name="vehicle_id" value={String(vehicle.id)} />}
+        {isNew && scanPrefill && <input type="hidden" name={SCAN_PREFILL_FIELD} value={encodeScanPrefill(scanPrefill)} />}
         <ReceiptPhoto receiptKey={receiptKey} errors={errors} />
         <fieldset>
           <legend>Visit</legend>

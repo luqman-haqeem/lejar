@@ -227,6 +227,13 @@ export function Profile({
               <ChevronIcon />
             </a>
           </li>
+          <li>
+            {/* Opens the PostHog feedback survey, which is triggered by a click on this id. */}
+            <button type="button" class="row-link" id="feedback-link">
+              <span>Report a problem / suggest something</span>
+              <ChevronIcon />
+            </button>
+          </li>
         </ul>
         <form method="post" action="/logout" class="sheet-actions">
           <button type="submit" class="secondary danger">

@@ -49,8 +49,34 @@ export function Privacy({ contactEmail }: { contactEmail: string }) {
         <h2>Who sees your data</h2>
         <p>
           Only you. Your data is <strong>never sold or shared</strong>, apart from the receipt photos you choose to scan
-          being sent to OpenRouter to be read. There are no ads and no tracking. Everything is stored on Cloudflare,
-          which hosts the app.
+          being sent to OpenRouter to be read, and the usage counts below. No ads; never sold. Lejar is hosted on
+          Cloudflare, where your vehicles, services and photos are stored.
+        </p>
+
+        <h2>Usage counts</h2>
+        <p>
+          To see how Lejar is used and what to improve, it sends usage counts to <strong>PostHog</strong>, in the US.
+          PostHog gets:
+        </p>
+        <ul>
+          <li>
+            An id made for this from your account. It isn't your email or your account number, and can't be turned
+            back into them.
+          </li>
+          <li>Which pages you open.</li>
+          <li>Where you tap, with the text on the screen hidden.</li>
+          <li>
+            When you sign up, add a vehicle, save a service (and whether it came from a scan and had an odometer
+            reading), scan a receipt (and whether it could be read), or reach the daily scan limit.
+          </li>
+          <li>How many details a scan filled in, and how many of them you corrected: the numbers, not the details.</li>
+          <li>Anything you type into the "Report a problem / suggest something" form.</li>
+          <li>
+            Your approximate state, worked out from your internet connection. The address itself isn't kept.
+          </li>
+        </ul>
+        <p>
+          It never gets your email, plates, workshops, amounts, notes or receipt photos.
         </p>
 
         <h2>Deleting your data</h2>

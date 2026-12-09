@@ -3,6 +3,10 @@ GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 SESSION_SECRET=   # any long random string, e.g. `openssl rand -base64 32`
 OPENROUTER_API_KEY=
+# Usage analytics: empty POSTHOG_KEY overrides wrangler.jsonc, so local dev sends nothing to PostHog.
+# In production: npx wrangler secret put ANALYTICS_ID_SECRET (any long random string).
+POSTHOG_KEY=
+ANALYTICS_ID_SECRET=
 CONTACT_EMAIL=     # shown on /privacy; in production: npx wrangler secret put CONTACT_EMAIL
 
 # Local only: 1 offers "Sign in as local dev user" on localhost, since Google sign-in can't complete there.

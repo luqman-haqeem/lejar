@@ -449,6 +449,8 @@ fieldset[tabindex]:focus { outline: none; }
 .row-link > span:first-child { display: flex; flex-direction: column; min-width: 0; }
 .row-link small { color: var(--muted); font-size: 0.88rem; }
 .row-link:active, .row-action:active { background: var(--violet-tint); }
+/* A row that opens something on the page (the feedback survey) rather than going somewhere. */
+button.row-link { width: 100%; background: none; border: 0; border-radius: 0; font: inherit; text-align: left; cursor: pointer; }
 .row-link.quiet { min-height: 2.75rem; padding: 0; color: var(--muted); font-weight: 600; }
 .row-action {
   display: flex; align-items: center; padding: 0 1rem; border-left: 1px solid var(--rule);
