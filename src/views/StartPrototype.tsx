@@ -8,9 +8,9 @@ import type { DueStatus, ScheduleItem } from "../lib/due";
 import { fmtDate } from "../lib/dates";
 import { fmtKm } from "../lib/km";
 
-export const PROTO_VARIANTS = ["A", "B", "C"] as const;
+export const PROTO_VARIANTS = ["A", "B", "C", "D"] as const;
 export type ProtoVariant = (typeof PROTO_VARIANTS)[number];
-const NAMES: Record<ProtoVariant, string> = { A: "Inline under scan", B: "Two doors", C: "Question first, one tap" };
+const NAMES: Record<ProtoVariant, string> = { A: "Inline under scan", B: "Two doors", C: "Question first, one tap", D: "C+: focused, rest folded away" };
 export const isProtoVariant = (s: string | undefined): s is ProtoVariant => PROTO_VARIANTS.some((v) => v === s);
 
 /** The rough choices, each saved as the middle of its range (days before today). */
@@ -167,7 +167,19 @@ function VariantC({ vehicleId, variant, hasOil }: StartProps) {
 }
 
 export function StartVariant(props: StartProps) {
+  // D (C+) is C's start block; the difference is the rest of the page folded under it (Folded).
   return props.variant === "A" ? <VariantA {...props} /> : props.variant === "B" ? <VariantB {...props} /> : <VariantC {...props} />;
+}
+
+/** D (C+): while the schedule hasn't started, the rest of the page waits behind one quiet disclosure. */
+export function Folded({ when, children }: { when: boolean; children?: Child }) {
+  if (!when) return <>{children}</>;
+  return (
+    <details class="proto-more">
+      <summary>Schedule, history and odometer</summary>
+      {children}
+    </details>
+  );
 }
 
 /** Fixed bottom bar: ← A (name) →, plus arrow keys. Links, so it works without JS. */
@@ -221,6 +233,8 @@ const PROTO_CSS = `
 .proto-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .proto-chip:has(:checked) { background: var(--violet); color: var(--violet-ink); border-color: var(--violet); }
 .proto-chip:has(:focus-visible) { outline: 2px solid var(--violet); outline-offset: 2px; }
+.proto-more { margin: 0.5rem 0 2rem; }
+.proto-more > summary { cursor: pointer; color: var(--muted); font-size: 0.92rem; padding: 0.6rem 0; }
 .proto-c h2 { font-size: 1.35rem; margin-bottom: 0.75rem; }
 .proto-taps { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.75rem 0; }
 .proto-taps .secondary { width: 100%; min-height: 3.1rem; text-align: left; padding: 0 1rem; }

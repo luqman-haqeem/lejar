@@ -9,7 +9,7 @@ import { Cover, ScheduleList, type VehicleDue } from "./Dashboard";
 import { BackIcon } from "./icons";
 import { Layout } from "./Layout";
 import type { Child } from "hono/jsx";
-import { PrototypeSwitcher, type ProtoVariant, StartVariant } from "./StartPrototype";
+import { Folded, PrototypeSwitcher, type ProtoVariant, StartVariant } from "./StartPrototype";
 
 export type ReadingValues = { date: string; km: string };
 
@@ -118,6 +118,7 @@ export function VehicleHistory({
         </p>
       )}
 
+      <Folded when={proto?.variant === "D" && !due.started}>
       <section id="schedule" class="schedule-section">
         <h2>Schedule</h2>
         <div class="book-page ruled">
@@ -196,6 +197,7 @@ export function VehicleHistory({
           </ul>
         )}
       </section>
+      </Folded>
       {proto && <PrototypeSwitcher vehicleId={vehicle.id} current={proto.variant} previewing={proto.previewing} />}
       <script src="/app.js" defer></script>
     </Layout>
