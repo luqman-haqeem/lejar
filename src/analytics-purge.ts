@@ -1,3 +1,4 @@
+import { DEFAULT_HOST } from "./analytics";
 import type { Env } from "./env";
 
 // The PostHog purge (ADR 0002): works through pending_analytics_deletions, which Account deletion fills, until
@@ -8,8 +9,6 @@ import type { Env } from "./env";
 // link its events to it; once the persons API finds that person, a bulk delete removes it with its events and
 // recordings. The row goes only when PostHog accepts the delete.
 
-const DEFAULT_HOST = "https://us.i.posthog.com";
-
 /** Rows one run handles: each costs at most two PostHog requests, inside the cron run's subrequest limit. */
 export const PURGES_PER_RUN = 5;
 
@@ -18,8 +17,15 @@ const RESEND_SET_AFTER_MS = 24 * 60 * 60 * 1000;
 
 type Row = { distinct_id: string; set_sent_at: string | null };
 
-/** What the purge sends to PostHog with: the capture host and token, and the private API's host, project and key. */
-type PostHogApi = { host: string; apiHost: string; token: string; projectId: string; personalKey: string; fetchFn: typeof fetch };
+/** What the purge sends to PostHog with: the capture host and project token, and the private API's host, project and key. */
+type PostHogApi = {
+  captureHost: string;
+  token: string;
+  apiHost: string;
+  projectId: string;
+  personalKey: string;
+  fetchFn: typeof fetch;
+};
 
 class PostHogError extends Error {}
 
@@ -31,7 +37,7 @@ async function ok(res: Response, step: string): Promise<Response> {
 /** The `$set` that makes PostHog create a person for `distinctId` and link its events to it. */
 async function sendSet(api: PostHogApi, distinctId: string): Promise<void> {
   await ok(
-    await api.fetchFn(`${api.host}/i/v0/e/`, {
+    await api.fetchFn(`${api.captureHost}/i/v0/e/`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -82,10 +88,16 @@ async function purgeOne(api: PostHogApi, row: Row, now: Date): Promise<"set_sent
   return "set_sent";
 }
 
-/** The private API's host: the app host for PostHog Cloud's ingestion host (us.i.posthog.com → us.posthog.com). */
+/**
+ * The private API's host: the app host for PostHog Cloud's ingestion host (us.i.posthog.com → us.posthog.com). A
+ * reverse proxy in POSTHOG_HOST would need its own mapping here.
+ */
 const apiHostOf = (host: string) => host.replace(".i.posthog.com", ".posthog.com");
 
-/** One run of the purge. Each row's failure is logged and counted, and leaves the row for the next run. */
+/**
+ * One run of the purge. Each row's failure is logged and counted in `attempts` (for looking into a stuck row by
+ * hand), and leaves the row for the next run.
+ */
 export async function runAnalyticsPurge(
   env: Env,
   now: Date,
@@ -96,7 +108,7 @@ export async function runAnalyticsPurge(
   // Without the keys nothing can be sent; the queue waits for them.
   if (!token || !projectId || !personalKey) return;
   const host = env.POSTHOG_HOST || DEFAULT_HOST;
-  const api: PostHogApi = { host, apiHost: apiHostOf(host), token, projectId, personalKey, fetchFn };
+  const api: PostHogApi = { captureHost: host, token, apiHost: apiHostOf(host), projectId, personalKey, fetchFn };
   const { results } = await env.DB.prepare(
     "SELECT distinct_id, set_sent_at FROM pending_analytics_deletions ORDER BY queued_at LIMIT ?",
   )

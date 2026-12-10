@@ -16,27 +16,27 @@ const purgeOn: Cloudflare.Env = {
   POSTHOG_PROJECT_ID: "803286",
 };
 
-type Sent = { method: string; url: URL; headers: Headers; body: unknown };
+type Step = "capture" | "lookup" | "delete";
+type Sent = { step: Step | null; method: string; url: URL; headers: Headers; body: unknown };
 
 /**
  * A fake PostHog: the capture API, the persons lookup and bulk delete. `persons` are the distinct_ids it has a
  * person for; `fail` names a step that answers 500.
  */
-function fakePostHog({ persons = [] as string[], fail = null as "capture" | "lookup" | "delete" | null } = {}) {
+const STEPS: Record<string, Step> = {
+  "/i/v0/e/": "capture",
+  "/api/projects/803286/persons/": "lookup",
+  "/api/projects/803286/persons/bulk_delete/": "delete",
+};
+
+function fakePostHog({ persons = [] as string[], fail = null as Step | null } = {}) {
   const sent: Sent[] = [];
   const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = new Request(input, init);
     const url = new URL(req.url);
     const body = req.method === "POST" ? await req.json() : null;
-    sent.push({ method: req.method, url, headers: req.headers, body });
-    const step =
-      url.pathname === "/i/v0/e/"
-        ? "capture"
-        : url.pathname === "/api/projects/803286/persons/bulk_delete/"
-          ? "delete"
-          : url.pathname === "/api/projects/803286/persons/"
-            ? "lookup"
-            : null;
+    const step = STEPS[url.pathname] ?? null;
+    sent.push({ step, method: req.method, url, headers: req.headers, body });
     if (step === null) return new Response("not found", { status: 404 });
     if (step === fail) return new Response("boom", { status: 500 });
     if (step === "lookup") {
@@ -46,14 +46,7 @@ function fakePostHog({ persons = [] as string[], fail = null as "capture" | "loo
     }
     return new Response(step === "delete" ? null : JSON.stringify({ status: 1 }), { status: step === "delete" ? 202 : 200 });
   }) as typeof fetch;
-  const of = (step: "capture" | "lookup" | "delete") =>
-    sent.filter((s) =>
-      step === "capture"
-        ? s.url.pathname === "/i/v0/e/"
-        : step === "delete"
-          ? s.url.pathname.endsWith("/bulk_delete/")
-          : s.url.pathname === "/api/projects/803286/persons/",
-    );
+  const of = (step: Step) => sent.filter((s) => s.step === step);
   return { sent, fetchFn, of };
 }
 
