@@ -1,0 +1,19 @@
+import { runAnalyticsPurge } from "./analytics-purge";
+import type { Env } from "./env";
+import { reminderSender, vapidOf } from "./reminder-devices";
+import { runReminders } from "./reminders";
+
+/** Injectable for tests: the fetch Web Push goes out through, and the one PostHog requests go out through. */
+export type ScheduledDeps = { pushFetch?: typeof fetch; analyticsFetch?: typeof fetch };
+
+/**
+ * One cron run (wrangler.jsonc): the morning's Reminders, and the PostHog purge of deleted Owners alongside them.
+ * The two run side by side, and a purge failure is logged here so it never reaches Reminders.
+ */
+export async function runScheduled(env: Env, now: Date, { pushFetch = fetch, analyticsFetch = fetch }: ScheduledDeps = {}) {
+  const send = reminderSender(env.DB, { vapid: vapidOf(env), origin: env.APP_ORIGIN, fetchFn: pushFetch, now });
+  const purge = runAnalyticsPurge(env, now, analyticsFetch).catch((e) =>
+    console.error("analytics purge failed", e instanceof Error ? e.message : e),
+  );
+  await Promise.all([runReminders(env.DB, now, send), purge]);
+}

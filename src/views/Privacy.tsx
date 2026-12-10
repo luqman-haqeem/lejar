@@ -82,9 +82,18 @@ export function Privacy({ contactEmail }: { contactEmail: string }) {
 
         <h2>Deleting your data</h2>
         <p>
-          You can delete any service, receipt photo or vehicle photo yourself. To delete your whole account and everything in it,
-          email <a href={`mailto:${contactEmail}?subject=Lejar%20account%20deletion`}>{contactEmail}</a> from the
-          Google address you sign in with.
+          You can delete any service, receipt photo or vehicle photo yourself. To delete your whole account and
+          everything in it, use <strong>Delete my account</strong> on your Profile. It can't be undone, so first you
+          can use <strong>Download my data</strong>, also on Profile, to keep a copy of your vehicles, services and
+          photos.
+        </p>
+        <p>
+          Deleting your account removes it from Lejar straight away. Your usage counts in <strong>PostHog</strong> are
+          removed within a few days of deletion.
+        </p>
+        <p>
+          If you can't sign in, email <a href={`mailto:${contactEmail}?subject=Lejar%20account%20deletion`}>{contactEmail}</a>{" "}
+          from the Google address you sign in with, and your account will be deleted for you.
         </p>
 
         <h2>Questions</h2>

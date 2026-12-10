@@ -11,9 +11,10 @@ import { printRoutes } from "./print";
 import { profileRoutes } from "./profile";
 import { receiptRoutes } from "./receipts";
 import type { Env } from "./env";
-import { reminderRoutes, reminderSender, vapidOf } from "./reminder-devices";
-import { markSeen, runReminders } from "./reminders";
+import { reminderRoutes } from "./reminder-devices";
+import { markSeen } from "./reminders";
 import { scanRoutes } from "./scan";
+import { runScheduled } from "./scheduled";
 import { serviceRoutes } from "./services";
 import { userExists } from "./users";
 import { vehicleRoutes } from "./vehicles";
@@ -82,10 +83,9 @@ const app = createApp();
 
 export default {
   fetch: app.fetch,
-  // Every 10 minutes from 09:00 to 10:50 in Kuala Lumpur (wrangler.jsonc), each run taking the next few owners.
+  // Every 10 minutes from 09:00 to 10:50 in Kuala Lumpur (wrangler.jsonc): Reminders for the next few owners, and
+  // the PostHog purge of the next few deleted Owners.
   async scheduled(controller, env, ctx) {
-    const now = new Date(controller.scheduledTime);
-    const send = reminderSender(env.DB, { vapid: vapidOf(env), origin: env.APP_ORIGIN, fetchFn: fetch, now });
-    ctx.waitUntil(runReminders(env.DB, now, send));
+    ctx.waitUntil(runScheduled(env, new Date(controller.scheduledTime)));
   },
 } satisfies ExportedHandler<Env>;

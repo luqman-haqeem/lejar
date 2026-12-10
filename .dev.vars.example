@@ -7,6 +7,10 @@ OPENROUTER_API_KEY=
 # In production: npx wrangler secret put ANALYTICS_ID_SECRET (any long random string).
 POSTHOG_KEY=
 ANALYTICS_ID_SECRET=
+# Purges deleted Owners' PostHog data (ADR 0002). Leave empty locally: the queue just waits.
+# In production: npx wrangler secret put POSTHOG_PERSONAL_API_KEY, a personal API key scoped to the
+# Lejar project only, with person read and write.
+POSTHOG_PERSONAL_API_KEY=
 CONTACT_EMAIL=     # shown on /privacy; in production: npx wrangler secret put CONTACT_EMAIL
 
 # Local only: 1 offers "Sign in as local dev user" on localhost, since Google sign-in can't complete there.

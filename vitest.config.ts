@@ -24,6 +24,8 @@ export default defineConfig(async () => {
             // Analytics off unless a test passes a key (and a fake fetch); never the real project.
             POSTHOG_KEY: "",
             ANALYTICS_ID_SECRET: "test-analytics-secret",
+            // The PostHog purge sends nothing unless a test passes a key (and a fake fetch).
+            POSTHOG_PERSONAL_API_KEY: "",
             // Off unless a test turns it on, whatever .dev.vars says.
             DEV_LOGIN: "",
           },

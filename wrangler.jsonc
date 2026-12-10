@@ -8,6 +8,7 @@
 	],
 	"triggers": {
 		// Reminders: every 10 minutes from 09:00 to 10:50 Asia/Kuala_Lumpur; each run takes the next few owners.
+		// The PostHog purge of deleted Owners runs alongside, taking the next few queued.
 		"crons": ["*/10 1-2 * * *"]
 	},
 	"assets": {
@@ -25,7 +26,9 @@
 		// Usage analytics (docs/adr/0002). The project token is public by design; the distinct_id is an HMAC
 		// under the ANALYTICS_ID_SECRET secret, and nothing is sent without it.
 		"POSTHOG_KEY": "phc_yzzSH539jAahNjBQEDMACdeNx8GJorLN3Res8Fte2wvV",
-		"POSTHOG_HOST": "https://us.i.posthog.com"
+		"POSTHOG_HOST": "https://us.i.posthog.com",
+		// The Lejar PostHog project, for purging deleted Owners' data. The key is the POSTHOG_PERSONAL_API_KEY secret.
+		"POSTHOG_PROJECT_ID": "803286"
 	},
 	"r2_buckets": [
 		{
