@@ -19,6 +19,17 @@ describe("the privacy page", () => {
     expect(html).toContain(`href="mailto:${env.CONTACT_EMAIL}`);
   });
 
+  it("says the Owner can delete their account and download their data from Profile, with email as the fallback", async () => {
+    const html = await (await app.request("/privacy", {}, env)).text();
+    const deletion = html.slice(html.indexOf("Deleting your data"), html.indexOf("<h2>Questions"));
+    expect(deletion).toContain("Delete my account");
+    expect(deletion).toContain("Download my data");
+    expect(deletion).toContain("Profile");
+    expect(deletion).toContain(`href="mailto:${env.CONTACT_EMAIL}?subject=Lejar%20account%20deletion"`);
+    expect(deletion).toContain("PostHog");
+    expect(deletion).toContain("within a few days");
+  });
+
   it("is linked from the sign-in page", async () => {
     expect(await (await app.request("/login", {}, env)).text()).toContain('href="/privacy"');
   });

@@ -10,6 +10,6 @@ The limits that make this acceptable, and that a later change should not quietly
 - **IP addresses are discarded**; the approximate state from GeoIP is kept. Worker events disable GeoIP, since their IP is Cloudflare's.
 - **PostHog is optional.** With no key nothing is sent, and a PostHog failure never fails or slows a request.
 
-Consequences: the privacy page names PostHog and lists what it receives, and deleting an account (#35) must also delete that owner's PostHog data. Undoing this means removing the script and events and deleting the PostHog project.
+Consequences: the privacy page names PostHog and lists what it receives, and deleting an account (#35) must also delete that owner's PostHog data. Since PostHog deletes events only by person, the purge (#43) is the one exception to "no person profiles": it sends a `$set` that makes PostHog create a person for the deleted owner's ID, only so it can delete that person with their events and recordings. Undoing this means removing the script and events and deleting the PostHog project.
 
 See issue #31.

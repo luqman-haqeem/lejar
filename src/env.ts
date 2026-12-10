@@ -28,6 +28,13 @@ export type Env = {
   /** Secret the owner's PostHog distinct_id is an HMAC under (ADR 0002). A secret; analytics are off without it. */
   ANALYTICS_ID_SECRET?: string;
   /**
+   * PostHog personal API key, for purging a deleted Owner's usage data (ADR 0002). A secret: scoped to the Lejar
+   * project, person read and write only. Unset: the purge sends nothing and the queue waits.
+   */
+  POSTHOG_PERSONAL_API_KEY?: string;
+  /** The Lejar PostHog project's id, for the purge's private API calls. */
+  POSTHOG_PROJECT_ID?: string;
+  /**
    * Local development only: "1" in .dev.vars offers "Sign in as local dev user" on localhost, since
    * Google sign-in can't complete there. Never set in production; it also refuses any non-local host.
    */

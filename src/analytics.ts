@@ -21,7 +21,8 @@ export type AnalyticsEvents = {
 };
 
 const enc = new TextEncoder();
-const DEFAULT_HOST = "https://us.i.posthog.com";
+/** PostHog Cloud US ingestion, when POSTHOG_HOST isn't set. */
+export const DEFAULT_HOST = "https://us.i.posthog.com";
 
 /**
  * The owner's PostHog distinct_id: HMAC-SHA256 of their user id under ANALYTICS_ID_SECRET, base64url.

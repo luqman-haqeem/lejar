@@ -180,7 +180,8 @@ export function reminderMessage(lines: ToldLine[]): Reminder {
 
 /**
  * Owners one run handles. The Free plan allows a cron run 10 ms of CPU and 50 subrequests, and each push costs about
- * 1.5 ms to encrypt and sign; the morning's runs (wrangler.jsonc) share the owners out.
+ * 1.5 ms to encrypt and sign; the morning's runs (wrangler.jsonc) share the owners out. The PostHog purge runs in the
+ * same cron run and takes up to 10 of the subrequests (PURGES_PER_RUN), leaving Reminders about 40.
  */
 export const OWNERS_PER_RUN = 4;
 
