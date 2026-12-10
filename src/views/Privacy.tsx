@@ -13,6 +13,10 @@ export function Privacy({ contactEmail }: { contactEmail: string }) {
         </p>
         <h1>Privacy</h1>
         <p>Lejar is a personal vehicle service book. This page explains what it keeps about you and why.</p>
+        <p>
+          Lejar is served at lejar.simpanresit.com but is separate from Simpan Resit: it has its own sign-in, keeps its
+          own data and has this policy of its own. Nothing is shared between them.
+        </p>
 
         <h2>What's stored</h2>
         <ul>

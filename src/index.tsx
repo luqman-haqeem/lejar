@@ -36,6 +36,15 @@ export type AppDeps = {
 export function createApp(deps: AppDeps = {}) {
   const app = new Hono<AppEnv>();
 
+  // Lejar moved from workers.dev to APP_ORIGIN: send old links, bookmarks and Home Screen apps to the same page
+  // there. Static files (public/) are served before the Worker runs, so the old service worker keeps loading.
+  app.use("*", async (c, next) => {
+    const url = new URL(c.req.url);
+    if (!url.hostname.endsWith(".workers.dev")) return next();
+    const to = new URL(url.pathname + url.search, c.env.APP_ORIGIN);
+    return c.redirect(to.href, c.req.method === "GET" || c.req.method === "HEAD" ? 301 : 308);
+  });
+
   // Every HTML page gets the posthog-js loader in <head> (when analytics are on): bootstrapped with the
   // owner's id once the guard below has signed them in, anonymous on /login, /privacy and the like.
   app.use("*", async (c, next) => {
