@@ -63,7 +63,7 @@ export function createApp(deps: AppDeps = {}) {
     c.set("today", todayKL(deps.now?.() ?? new Date()));
     await next();
     // Whatever a save changed, the owner saw the Due statuses it left: a Reminder shouldn't tell them again.
-    if (c.req.method === "POST") await inBackground(c, markSeen(c.env.DB, userId, c.get("today")));
+    if (c.req.method === "POST" && !c.get("accountDeleted")) await inBackground(c, markSeen(c.env.DB, userId, c.get("today")));
   });
 
   app.route("/", dashboardRoutes());
