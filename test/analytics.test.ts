@@ -431,6 +431,7 @@ describe("the browser script", () => {
       expect(head).toContain('"person_profiles":"never"');
       expect(head).toContain('"mask_all_text":true');
       expect(head).toContain('"mask_all_element_attributes":true');
+      expect(head).toContain('"cross_subdomain_cookie":false');
       expect(head).toContain('"maskAllInputs":true');
       expect(head).toContain('"blockSelector":"img"');
       expect(head).toContain("https://ph.test/static/array.js");

@@ -4,7 +4,7 @@
 
 A digital service book for Malaysian car and motorbike owners. *Lejar* is Malay for "ledger".
 
-**Live app:** https://lejar.luqmanhaqeem.workers.dev
+**Live app:** https://lejar.simpanresit.com
 
 Lejar replaces the paper service book and the shoebox of receipts. Snap a workshop receipt at the counter, check what it read, and save it. The dashboard shows what's due next: oil change, road tax and insurance. When you sell the vehicle, print its full history as a PDF for the buyer.
 

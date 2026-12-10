@@ -30,7 +30,7 @@ describe("local dev sign-in", () => {
   });
 
   it("doesn't exist on any other host, even with DEV_LOGIN", async () => {
-    for (const url of ["https://kereta.example.workers.dev/auth/dev", "http://localhost.evil.com/auth/dev"]) {
+    for (const url of ["https://lejar.example/auth/dev", "http://localhost.evil.com/auth/dev"]) {
       const res = await signIn(url, devEnv);
       expect(res.status).toBe(404);
       expect(res.headers.getSetCookie()).toEqual([]);
@@ -41,6 +41,6 @@ describe("local dev sign-in", () => {
     const page = async (url: string, e: Cloudflare.Env) => (await app.request(url, {}, e)).text();
     expect(await page("http://localhost:8787/login", devEnv)).toContain('action="/auth/dev"');
     expect(await page("http://localhost:8787/login", { ...env, DEV_LOGIN: "" })).not.toContain('action="/auth/dev"');
-    expect(await page("https://kereta.example.workers.dev/login", devEnv)).not.toContain('action="/auth/dev"');
+    expect(await page("https://lejar.example/login", devEnv)).not.toContain('action="/auth/dev"');
   });
 });

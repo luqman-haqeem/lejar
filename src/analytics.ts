@@ -123,6 +123,8 @@ export function browserScript(key: string, host: string, distinctId: string | nu
     capture_pageview: true,
     mask_all_text: true,
     mask_all_element_attributes: true,
+    // Lejar lives on a subdomain of simpanresit.com: keep its cookie on lejar.simpanresit.com, not every subdomain.
+    cross_subdomain_cookie: false,
     session_recording: { maskAllInputs: true, maskTextSelector: "*", blockSelector: "img" },
     ...(distinctId === null ? { persistence: "memory" } : { bootstrap: { distinctID: distinctId } }),
   };
@@ -139,6 +141,8 @@ export function browserResetScript(key: string, host: string): string {
   const config = {
     api_host: host,
     person_profiles: "never",
+    // The same cookie browserScript wrote, so reset clears it.
+    cross_subdomain_cookie: false,
     autocapture: false,
     capture_pageview: false,
     capture_pageleave: false,
