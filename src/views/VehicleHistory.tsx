@@ -5,6 +5,7 @@ import type { ItemDue } from "../lib/due";
 import { fmtKm, fmtServiceKm } from "../lib/km";
 import { fmtOptionalRM, fmtRM } from "../lib/money";
 import { hasPartDetails, partSummary } from "../lib/parts";
+import type { TyreCard } from "../lib/tyres";
 import { ErrorSummary, Field } from "./fields";
 import { Cover, ScheduleList, type VehicleDue } from "./Dashboard";
 import { BackIcon } from "./icons";
@@ -25,6 +26,7 @@ export function VehicleHistory({
   added = false,
   categories,
   filter,
+  tyres,
   oil,
   oilSaved = null,
   today,
@@ -46,6 +48,8 @@ export function VehicleHistory({
   categories: readonly string[];
   /** The chosen category and its lines, newest first; null shows the whole history. */
   filter: { category: string; lines: CategoryLine[] } | null;
+  /** The latest Fitted tyre at each position; null until the vehicle has one. */
+  tyres: TyreCard | null;
   /** The oil question's km and errors; null when the vehicle has no Engine oil item to ask about. */
   oil: OilValues | null;
   /** Engine oil's due point, just after the oil question was answered. */
@@ -105,6 +109,8 @@ export function VehicleHistory({
           <ScheduleList due={due} />
         </div>
       </section>
+
+      {tyres && <Tyres vehicleId={vehicle.id} card={tyres} />}
 
       <section id="history">
         <h2>History</h2>
@@ -223,5 +229,51 @@ function CategoryLines({ lines, today }: { lines: CategoryLine[]; today: string 
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The tyre fitted at each position, from the vehicle's Tyres lines, linking to them in the history. */
+function Tyres({ vehicleId, card }: { vehicleId: number; card: TyreCard }) {
+  const n = card.unpositioned;
+  return (
+    <section id="tyres">
+      <h2>Tyres</h2>
+      <ul class="lines tyres">
+        {card.rows.map(({ position, fitted }) => (
+          <li>
+            <span>
+              <span class="tyre-position">{position}</span>
+              {fitted ? (
+                <>
+                  <span class="part-details">{[fitted.brand, fitted.size].filter(Boolean).join(" · ")}</span>
+                  <span class="line-service">
+                    {[
+                      fmtDate(fitted.date),
+                      fitted.ago,
+                      fitted.km !== null && `at ${fmtKm(fitted.km)}`,
+                      fitted.kmSince !== null && `${fmtKm(fitted.kmSince)} since`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </>
+              ) : (
+                <span class="line-service">Not recorded</span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {n > 0 && (
+        <p class="hint">
+          {n === 1
+            ? "1 tyre has no position. Add one on its Service to show it here."
+            : `${n} tyres have no position. Add one on each Service to show them here.`}
+        </p>
+      )}
+      <p class="hint">
+        <a href={`/vehicles/${vehicleId}?category=Tyres#history`}>Tyres history</a>
+      </p>
+    </section>
   );
 }

@@ -28,6 +28,7 @@ import { type Body, type FormErrors, parseCount, readFields } from "./form";
 import { CATEGORIES } from "./lib/categories";
 import { parseDateInput } from "./lib/dates";
 import { oilChoiceDate, oilItems } from "./lib/last-oil";
+import { tyreCard } from "./lib/tyres";
 import { baselineKmProblem, checkOdometer } from "./odometer";
 import { deletePhoto, photoProblem, putVehiclePhoto, uploadTooLarge } from "./receipts";
 import { PhotoTooLarge } from "./views/PhotoTooLarge";
@@ -72,8 +73,13 @@ async function history(c: Context<AppEnv>, vehicle: Vehicle, opts: PageOptions =
   const categories = [...CATEGORIES, ...own].filter((cat) => used.includes(cat));
   // A category no line uses can't be chosen: the page shows the whole history instead.
   const chosen = categories.find((cat) => cat === opts.category) ?? null;
-  const categoryLines = chosen ? await listCategoryLines(c.env.DB, userId, vehicle.id, chosen) : [];
+  const [categoryLines, tyreLines] = await Promise.all([
+    chosen ? listCategoryLines(c.env.DB, userId, vehicle.id, chosen) : [],
+    // The Tyres card reads the same lines as the Tyres filter: no need to read them twice.
+    used.includes("Tyres") && chosen !== "Tyres" ? listCategoryLines(c.env.DB, userId, vehicle.id, "Tyres") : [],
+  ]);
   const due = vehicleDue({ vehicle, items, lastDone, readings }, today);
+  const tyres = tyreCard(vehicle.type, chosen === "Tyres" ? categoryLines : tyreLines, due.estKm, today);
   const manualReadings = readings.filter((r) => r.source === "manual").reverse();
   const oilId = oilItems(items)[0]?.id;
   return (
@@ -89,6 +95,7 @@ async function history(c: Context<AppEnv>, vehicle: Vehicle, opts: PageOptions =
       added={opts.added}
       categories={categories}
       filter={chosen === null ? null : { category: chosen, lines: categoryLines }}
+      tyres={tyres}
       oil={oilId === undefined ? null : (opts.oil ?? { km: "", errors: {} })}
       oilSaved={opts.oilSaved ? (due.items.find((i) => i.itemId === oilId) ?? null) : null}
       today={today}

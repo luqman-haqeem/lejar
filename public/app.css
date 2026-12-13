@@ -393,6 +393,10 @@ input[type=radio], input[type=checkbox] { width: 1.3rem; height: 1.3rem; margin:
 .chip:hover { background: var(--violet-tint); }
 /* On the service view and the print view: a muted line under the part. */
 .part-details, .line-service { display: block; margin-top: 0.15rem; font-size: 0.85rem; font-weight: 400; color: var(--muted); }
+/* The vehicle's Tyres card: one row per position, its tyre's details wrapping under it. */
+.tyres li > span:last-child { font-variant-numeric: normal; font-weight: 400; white-space: normal; }
+.tyre-position { font-weight: 600; }
+#tyres > .hint { margin: 0.6rem 0 0; }
 /* The vehicle history's category filter: All, then each category its lines use. */
 .category-filter { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.75rem; }
 .category-filter a {
