@@ -64,6 +64,13 @@ describe("the Tyres card's rows", () => {
     ]);
   });
 
+  it("on the same date, takes the Service at the higher km, as the history lists it first", () => {
+    const higher = line({ part_brand: "Michelin", odometer_km: 84_300 });
+    const lower = line({ part_brand: "Bridgestone", odometer_km: 84_210 });
+    const noKm = line({ part_brand: "Pirelli", odometer_km: null });
+    expect(tyreCard("car", [higher, lower, noKm], 85_000, TODAY)!.rows[0].fitted?.brand).toBe("Michelin");
+  });
+
   it("takes the later line when two tyres land on the same position on the same date", () => {
     const service = line({ part_brand: "Bridgestone" });
     const later = line({ service_id: service.service_id, sort: 1, part_brand: "Michelin" });
@@ -133,6 +140,11 @@ describe("what counts as a Fitted tyre", () => {
     );
     expect(positions(card).filter(([, brand]) => brand !== null)).toHaveLength(2);
     expect(card!.unpositioned).toBe(2);
+  });
+
+  it("counts a tyre whose position the vehicle has no row for with those that have none", () => {
+    const card = tyreCard("car", [line({ part_position: "Front" }), line({ part_position: "Spare" })], 85_000, TODAY);
+    expect(card!.unpositioned).toBe(1);
   });
 
   it("makes no card until there's a Fitted tyre", () => {

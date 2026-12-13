@@ -57,19 +57,24 @@ const MOTORBIKE_ROWS: Record<string, readonly string[]> = {
 
 export function tyreCard(type: VehicleType, lines: TyreLine[], estKm: number | null, today: string): TyreCard | null {
   const rowsAt = type === "motorbike" ? MOTORBIKE_ROWS : CAR_ROWS;
-  const rows = rowsAt.All;
+  const positions = rowsAt.All;
   const fitted = new Map<string, FittedTyre>();
-  // Oldest first, so a later tyre at a position replaces an earlier one: on the same date, a Service
-  // logged later wins, and within a Service, its later line.
+  // Oldest first, so a later tyre at a position replaces an earlier one. On the same date this is the
+  // reverse of the history's order: the Service at the higher km wins (one without km counts lowest),
+  // then the one logged later, and within a Service its later line.
+  const km = (l: TyreLine) => l.odometer_km ?? -1;
   const oldestFirst = [...lines].sort(
-    (a, b) => a.date.localeCompare(b.date) || a.service_id - b.service_id || a.sort - b.sort || a.id - b.id,
+    (a, b) =>
+      a.date.localeCompare(b.date) || km(a) - km(b) || a.service_id - b.service_id || a.sort - b.sort || a.id - b.id,
   );
   let unpositioned = 0;
   for (const l of oldestFirst) {
     // A line with no brand or size (an alignment, a puncture repair) fitted no tyre.
     if (!l.part_brand && !l.part_spec) continue;
-    if (!l.part_position) unpositioned++;
-    for (const p of rowsAt[l.part_position ?? ""] ?? []) {
+    // No position, or one the vehicle has no row for: the hint asks the owner to set one.
+    const at = rowsAt[l.part_position ?? ""];
+    if (!at) unpositioned++;
+    for (const p of at ?? []) {
       fitted.set(p, {
         brand: l.part_brand,
         size: l.part_spec,
@@ -81,7 +86,7 @@ export function tyreCard(type: VehicleType, lines: TyreLine[], estKm: number | n
     }
   }
   if (fitted.size === 0) return null;
-  return { rows: rows.map((position) => ({ position, fitted: fitted.get(position) ?? null })), unpositioned };
+  return { rows: positions.map((position) => ({ position, fitted: fitted.get(position) ?? null })), unpositioned };
 }
 
 const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;

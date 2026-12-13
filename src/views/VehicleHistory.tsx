@@ -234,7 +234,7 @@ function CategoryLines({ lines, today }: { lines: CategoryLine[]; today: string 
 
 /** The tyre fitted at each position, from the vehicle's Tyres lines, linking to them in the history. */
 function Tyres({ vehicleId, card }: { vehicleId: number; card: TyreCard }) {
-  const n = card.unpositioned;
+  const unplaced = card.unpositioned;
   return (
     <section id="tyres">
       <h2>Tyres</h2>
@@ -264,16 +264,16 @@ function Tyres({ vehicleId, card }: { vehicleId: number; card: TyreCard }) {
           </li>
         ))}
       </ul>
-      {n > 0 && (
+      {unplaced > 0 && (
         <p class="hint">
-          {n === 1
+          {unplaced === 1
             ? "1 tyre has no position. Add one on its Service to show it here."
-            : `${n} tyres have no position. Add one on each Service to show them here.`}
+            : `${unplaced} tyres have no position. Add one on each Service to show them here.`}
         </p>
       )}
-      <p class="hint">
-        <a href={`/vehicles/${vehicleId}?category=Tyres#history`}>Tyres history</a>
-      </p>
+      <a class="text-link" href={`/vehicles/${vehicleId}?category=Tyres#history`}>
+        Tyres history
+      </a>
     </section>
   );
 }
