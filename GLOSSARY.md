@@ -26,6 +26,10 @@ _Avoid_: Tag, type, group
 Optional facts about the part a Service line fitted: its brand, spec, position on the vehicle and warranty until date. A Service line without them is still complete.
 _Avoid_: Part info, fitment, component
 
+**Fitted tyre**:
+A Tyres Service line with a position and a brand or size: the tyre put on at that position on that Service's date. The latest one at each position is what the vehicle's Tyres card shows. Rotations aren't tracked.
+_Avoid_: Tyre log, tyre record
+
 **Warranty until**:
 The date a fitted part's warranty ends, as stated by the workshop or maker. Lejar records it and does not remind about it.
 _Avoid_: Protection, guarantee
