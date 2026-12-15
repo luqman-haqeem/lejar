@@ -17,6 +17,7 @@ const RULES: Rule[] = [
   { keywords: ["spark plug", "palam pencucuh"], item: "Spark plug" },
   { keywords: ["coolant", "radiator"], item: "Coolant" },
   { keywords: ["drive belt", "v-belt", "cvt belt", "tali sawat"], item: "Drive belt" },
+  { keywords: ["sprocket", "sproket", "set sprocket", "chain sprocket"], item: "Chain & sprocket" },
   // Also matches "Drive chain/belt", the single item motorbikes got before it was split.
   { keywords: ["chain", "rantai"], item: "Drive chain" },
   { keywords: ["drive belt", "v-belt", "cvt belt", "tali sawat"], item: "Drive chain/belt" },

@@ -219,6 +219,7 @@ describe("Data export", () => {
       "Spark plug",
       "Air filter",
       "Drive chain",
+      "Chain & sprocket",
       "Drive belt",
       "Final drive oil",
       "Brake fluid",

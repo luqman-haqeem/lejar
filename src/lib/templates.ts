@@ -24,8 +24,10 @@ export const MOTORBIKE_TEMPLATE: readonly TemplateItem[] = [
   { name: "Oil filter", interval_km: 6000, interval_months: 6 },
   { name: "Spark plug", interval_km: 12000, interval_months: null },
   { name: "Air filter", interval_km: 18000, interval_months: null },
-  // Chain bikes keep Drive chain (clean, lube, adjust); scooters keep Drive belt and Final drive oil.
+  // Chain bikes keep Drive chain (clean, lube, adjust) and Chain & sprocket; scooters keep Drive belt and Final drive oil.
   { name: "Drive chain", interval_km: 1000, interval_months: 1 },
+  // Replace chain and both sprockets together. Malaysian guides say 15,000–25,000 km; no maker gives a figure.
+  { name: "Chain & sprocket", interval_km: 20000, interval_months: null },
   { name: "Drive belt", interval_km: 24000, interval_months: null },
   { name: "Final drive oil", interval_km: null, interval_months: 24 },
   { name: "Brake fluid", interval_km: null, interval_months: 24 },

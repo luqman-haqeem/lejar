@@ -240,6 +240,13 @@ Compared against `CAR_TEMPLATE` and `MOTORBIKE_TEMPLATE` in `src/lib/templates.t
 - **Coolant 20k / 24 mo:** Honda and Yamaha both say 3 years, with no km figure.
 - **Spark plug 10k / 12 mo:** Honda is 12k km, with no time limit.
 
+- **Chain & sprocket replacement (added after review, Malaysian sources only):** no maker gives a km figure; Honda and Yamaha say replace on wear, with both sprockets.
+  - [Pandu Laju](https://pandulaju.com.my/apanakbuat-tip-mudah-penjagaan-rantai-dan-sproket-motosikal/): about 25,000 km, depending on riding. **[secondary]**
+  - [Lazada Auto MY](https://auto.lazada.com.my/signs-of-worn-or-rusty-lc135-sprocket-set-and-when-to-replace-20260807/): 15,000–25,000 km for a well-kept set; [chain alone](https://auto.lazada.com.my/when-is-the-right-time-to-replace-a-motorcycle-chain-recognize-signs-of-wear-and-damage-my/) 15,000–20,000 km cared for, 5,000–8,000 km neglected, up to 30,000 km for O-ring. **[secondary, retailer]**
+  - [GIVI Malaysia](https://givi.com.my/?p=6454): lube every 500–600 km. **[secondary]**
+
+  The template uses 20,000 km, no month limit: below the most-quoted 25,000 km because kapcai chains are often cheap and gig riders wear them fast.
+
 **Motorbike template: missing**
 - Air filter: Honda 18k.
 - Final drive / gear oil: scooters, 2 years.

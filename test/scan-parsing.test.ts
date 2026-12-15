@@ -20,7 +20,9 @@ describe("suggesting a schedule item for a receipt line", () => {
     expect(suggestItem("Spark plug x4", car)).toBe(idOf(car, "Spark plugs"));
     expect(suggestItem("Minyak brek DOT4", car)).toBe(idOf(car, "Brake fluid"));
     expect(suggestItem("Radiator coolant", car)).toBe(idOf(car, "Coolant"));
-    expect(suggestItem("Rantai & sprocket", bike)).toBe(idOf(bike, "Drive chain"));
+    expect(suggestItem("Rantai & sprocket", bike)).toBe(idOf(bike, "Chain & sprocket"));
+    expect(suggestItem("Set sproket depan belakang", bike)).toBe(idOf(bike, "Chain & sprocket"));
+    expect(suggestItem("Rantai tegang & minyak", bike)).toBe(idOf(bike, "Drive chain"));
     expect(suggestItem("Tali sawat CVT", bike)).toBe(idOf(bike, "Drive belt"));
     expect(suggestItem("Minyak gear", bike)).toBe(idOf(bike, "Final drive oil"));
     expect(suggestItem("Gear oil", car)).toBe(idOf(car, "ATF/CVT fluid"));
@@ -50,6 +52,7 @@ describe("suggesting a schedule item for a receipt line", () => {
   it("still finds the old single Drive chain/belt item on bikes added before the split", () => {
     const old = [{ id: 1, name: "Drive chain/belt" }];
     expect(suggestItem("Rantai & sprocket", old)).toBe(1);
+    expect(suggestItem("Sprocket set", old)).toBeNull();
     expect(suggestItem("Drive belt", old)).toBe(1);
   });
 

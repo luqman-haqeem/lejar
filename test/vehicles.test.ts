@@ -137,6 +137,7 @@ describe("adding a vehicle", () => {
       ["Spark plug", 12000, null],
       ["Air filter", 18000, null],
       ["Drive chain", 1000, 1],
+      ["Chain & sprocket", 20000, null],
       ["Drive belt", 24000, null],
       ["Final drive oil", null, 24],
       ["Brake fluid", null, 24],
@@ -403,7 +404,7 @@ describe("review follow-ups", () => {
     const car = await addVehicle(user, { type: "car" });
     const bike = await addVehicle(user, { type: "motorbike", name: "Y15" });
     expect(await itemsOf(car)).toHaveLength(8);
-    expect(await itemsOf(bike)).toHaveLength(9);
+    expect(await itemsOf(bike)).toHaveLength(10);
   });
 
   it("keeps the vehicle type it was created with", async () => {
