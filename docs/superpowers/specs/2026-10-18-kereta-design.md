@@ -61,7 +61,7 @@ This is a plain OAuth 2.0 authorization-code flow with PKCE, written by hand or 
 - **`service_items`**: the schedule for each vehicle. Columns: id, vehicle_id, name, interval_km (nullable), interval_months (nullable), baseline_date (nullable), baseline_km (nullable).
   - New vehicles are seeded from a template for their type, and the user can edit it.
   - Car template: engine oil 10k km / 6 mo, oil filter 10k / 6, air filter 20k / 12, cabin filter 20k / 12, ATF/CVT 40k / 24, spark plugs 40k / 24, brake fluid — / 24, coolant 40k / 24.
-  - Motorbike template: engine oil 3k / 3, oil filter 6k / 6, spark plug 10k / 12, drive chain/belt 1k / 1, brake fluid — / 24.
+  - Motorbike template: engine oil 3k / 3, oil filter 6k / 6, spark plug 10k / 12, drive chain/belt 1k / 1, brake fluid — / 24, coolant 20k / 24 (added later: many Malaysian bikes are liquid-cooled; owners of air-cooled ones delete it).
   - These intervals are Claude's guesses, for the user to correct.
 - **`services`**: one row per workshop visit. Columns: id, vehicle_id, date, odometer_km, workshop, total_rm, notes, receipt_key (nullable, the R2 key).
 - **`service_lines`**: id, service_id, description, cost_rm, service_item_id (nullable). A line linked to a schedule item resets that item's due clock.

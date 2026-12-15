@@ -219,6 +219,7 @@ describe("Data export", () => {
       "Spark plug",
       "Drive chain/belt",
       "Brake fluid",
+      "Coolant",
     ]);
   });
 

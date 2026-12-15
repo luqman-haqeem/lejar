@@ -20,6 +20,8 @@ export const MOTORBIKE_TEMPLATE: readonly TemplateItem[] = [
   { name: "Spark plug", interval_km: 10000, interval_months: 12 },
   { name: "Drive chain/belt", interval_km: 1000, interval_months: 1 },
   { name: "Brake fluid", interval_km: null, interval_months: 24 },
+  // Many Malaysian bikes are liquid-cooled (Y15ZR, RS150R, NVX); owners of air-cooled ones delete it.
+  { name: "Coolant", interval_km: 20000, interval_months: 24 },
 ];
 
 export const VEHICLE_TYPE_LABELS: Record<VehicleType, string> = { car: "Car", motorbike: "Motorbike" };
