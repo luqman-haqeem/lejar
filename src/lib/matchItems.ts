@@ -11,11 +11,15 @@ const RULES: Rule[] = [
   { keywords: ["oil filter", "penapis minyak"], item: "Oil filter" },
   { keywords: ["air filter", "penapis udara"], item: "Air filter" },
   { keywords: ["cabin", "aircond filter", "penapis aircond"], item: "Cabin filter" },
+  { keywords: ["final drive", "gear oil", "minyak gear"], item: "Final drive oil" },
   { keywords: ["atf", "cvt", "gear oil", "minyak gear"], item: "ATF/CVT fluid" },
   { keywords: ["brake fluid", "minyak brek"], item: "Brake fluid" },
   { keywords: ["spark plug", "palam pencucuh"], item: "Spark plug" },
   { keywords: ["coolant", "radiator"], item: "Coolant" },
-  { keywords: ["chain", "rantai", "drive belt", "v-belt", "cvt belt", "tali sawat"], item: "Drive chain/belt" },
+  { keywords: ["drive belt", "v-belt", "cvt belt", "tali sawat"], item: "Drive belt" },
+  // Also matches "Drive chain/belt", the single item motorbikes got before it was split.
+  { keywords: ["chain", "rantai"], item: "Drive chain" },
+  { keywords: ["drive belt", "v-belt", "cvt belt", "tali sawat"], item: "Drive chain/belt" },
   { keywords: ["minyak hitam", "engine oil", "oil change", "fully synthetic", "semi synthetic"], item: "Engine oil" },
 ];
 

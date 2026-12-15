@@ -106,8 +106,8 @@ describe("Schedule items", () => {
   it("tells Due soon once per Due point, even when the km estimate goes back to OK and drifts back", async () => {
     const user = await makeUser();
     const bike = await addBike(user);
-    // Spark plug every 10,000 km: due at 20,000 km (due soon within 300 km on a motorbike).
-    await setBaseline(bike, "Spark plug", "2026-06-01", 10_000);
+    // Spark plug every 12,000 km: due at 20,000 km (due soon within 300 km on a motorbike).
+    await setBaseline(bike, "Spark plug", "2026-06-01", 8_000);
     await addReading(bike, "2026-11-01", 19_000);
     await addReading(bike, "2026-11-15", 19_500);
     await turnOnReminders(env.DB, user, "2026-11-15");
@@ -262,7 +262,7 @@ describe("the daily run", () => {
     const car = await addCar(user, { name: "Myvi" });
     const bike = await addCar(user, { name: "Y15", type: "motorbike" });
     await setBaseline(car, "Brake fluid", "2029-01-20"); // due 20/01/2031
-    await setBaseline(bike, "Spark plug", "2030-06-01", 10_000); // due at 20,000 km
+    await setBaseline(bike, "Spark plug", "2030-06-01", 8_000); // due at 20,000 km
     await addReading(bike, "2030-11-01", 19_000);
     await addDevice(user);
     await turnOnReminders(env.DB, user, "2030-12-01");
@@ -298,7 +298,7 @@ describe("the daily run", () => {
   it("names the reading behind a km estimate when it's stale", async () => {
     const user = await makeUser();
     const bike = await addCar(user, { name: "Y15", type: "motorbike" });
-    await setBaseline(bike, "Spark plug", "2030-06-01", 10_000); // due at 20,000 km
+    await setBaseline(bike, "Spark plug", "2030-06-01", 8_000); // due at 20,000 km
     await addReading(bike, "2030-11-01", 19_000);
     await addReading(bike, "2030-12-10", 19_600);
     await addDevice(user);
