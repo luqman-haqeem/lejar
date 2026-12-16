@@ -22,6 +22,7 @@ describe("suggesting a schedule item for a receipt line", () => {
     expect(suggestItem("Radiator coolant", car)).toBe(idOf(car, "Coolant"));
     expect(suggestItem("Rantai & sprocket", bike)).toBe(idOf(bike, "Drive chain/belt"));
     expect(suggestItem("Spark plug", bike)).toBe(idOf(bike, "Spark plug"));
+    expect(suggestItem("Tukar coolant radiator", bike)).toBe(idOf(bike, "Coolant"));
   });
 
   it("prefers the more specific match", () => {
