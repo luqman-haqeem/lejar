@@ -153,7 +153,7 @@ describe("what's due on the dashboard", () => {
     const baselines: Record<string, string> = {
       "Engine oil": "2026-09-01", // due 01/03/2027: ok
       "Oil filter": "2026-04-10", // due 10/10/2026: overdue
-      "Air filter": "2025-10-25", // due 25/10/2026: soon
+      "Air filter": "2024-10-25", // due 25/10/2026: soon
     };
     (await itemsOf(car)).forEach((i, n) => {
       form[`item.${n}.id`] = String(i.id);

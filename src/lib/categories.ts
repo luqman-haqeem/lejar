@@ -49,7 +49,11 @@ const ITEM_CATEGORIES: Record<string, Category> = {
   "spark plug": "Engine",
   "brake fluid": "Brakes",
   coolant: "Engine",
-  "drive chain/belt": "Engine",
+  "drive chain/belt": "Engine", // before it was split into the next four
+  "drive chain": "Engine",
+  "chain & sprocket": "Engine",
+  "drive belt": "Engine",
+  "final drive oil": "Engine",
 };
 
 /** The category a line linked to this schedule item gets by default: null for an owner's own item. */

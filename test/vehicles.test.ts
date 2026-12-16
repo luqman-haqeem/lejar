@@ -120,11 +120,11 @@ describe("adding a vehicle", () => {
     expect(await schedule(id)).toEqual([
       ["Engine oil", 10000, 6],
       ["Oil filter", 10000, 6],
-      ["Air filter", 20000, 12],
+      ["Air filter", 40000, 24],
       ["Cabin filter", 20000, 12],
       ["ATF/CVT fluid", 40000, 24],
-      ["Spark plugs", 40000, 24],
-      ["Brake fluid", null, 24],
+      ["Spark plugs", 100000, 60],
+      ["Brake fluid", 40000, 24],
       ["Coolant", 40000, 24],
     ]);
   });
@@ -134,8 +134,12 @@ describe("adding a vehicle", () => {
     expect(await schedule(id)).toEqual([
       ["Engine oil", 3000, 3],
       ["Oil filter", 6000, 6],
-      ["Spark plug", 10000, 12],
-      ["Drive chain/belt", 1000, 1],
+      ["Spark plug", 12000, null],
+      ["Air filter", 18000, null],
+      ["Drive chain", 1000, 1],
+      ["Chain & sprocket", 20000, null],
+      ["Drive belt", 24000, null],
+      ["Final drive oil", null, 24],
       ["Brake fluid", null, 24],
       ["Coolant", 20000, 24],
     ]);
@@ -222,10 +226,10 @@ describe("editing the schedule", () => {
     expect(await schedule(id)).toEqual([
       ["Engine oil", 7500, 6],
       ["Oil filter", 10000, 6],
-      ["Air filter", 20000, 12],
+      ["Air filter", 40000, 24],
       ["Cabin filter", 20000, 12],
       ["ATF/CVT fluid", 40000, 24],
-      ["Spark plugs", 40000, 24],
+      ["Spark plugs", 100000, 60],
       ["Coolant", 40000, 24],
       ["Tyre rotation", 10000, null],
     ]);
@@ -400,7 +404,7 @@ describe("review follow-ups", () => {
     const car = await addVehicle(user, { type: "car" });
     const bike = await addVehicle(user, { type: "motorbike", name: "Y15" });
     expect(await itemsOf(car)).toHaveLength(8);
-    expect(await itemsOf(bike)).toHaveLength(6);
+    expect(await itemsOf(bike)).toHaveLength(10);
   });
 
   it("keeps the vehicle type it was created with", async () => {

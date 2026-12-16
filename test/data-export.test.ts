@@ -170,11 +170,11 @@ describe("Data export", () => {
       schedule: [
         { name: "Engine oil", every_km: "10,000 km", every_months: 6, baseline: { date: "2026-01-10", km: "40,000 km" } },
         { name: "Oil filter", every_km: "10,000 km", every_months: 6, baseline: null },
-        { name: "Air filter", every_km: "20,000 km", every_months: 12, baseline: null },
+        { name: "Air filter", every_km: "40,000 km", every_months: 24, baseline: null },
         { name: "Cabin filter", every_km: "20,000 km", every_months: 12, baseline: null },
         { name: "ATF/CVT fluid", every_km: "40,000 km", every_months: 24, baseline: null },
-        { name: "Spark plugs", every_km: "40,000 km", every_months: 24, baseline: { date: null, km: "30,000 km" } },
-        { name: "Brake fluid", every_km: null, every_months: 24, baseline: null },
+        { name: "Spark plugs", every_km: "100,000 km", every_months: 60, baseline: { date: null, km: "30,000 km" } },
+        { name: "Brake fluid", every_km: "40,000 km", every_months: 24, baseline: null },
         { name: "Coolant", every_km: "40,000 km", every_months: 24, baseline: null },
       ],
       services: [
@@ -217,7 +217,11 @@ describe("Data export", () => {
       "Engine oil",
       "Oil filter",
       "Spark plug",
-      "Drive chain/belt",
+      "Air filter",
+      "Drive chain",
+      "Chain & sprocket",
+      "Drive belt",
+      "Final drive oil",
       "Brake fluid",
       "Coolant",
     ]);
