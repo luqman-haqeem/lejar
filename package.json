@@ -15,15 +15,15 @@
   "dependencies": {
     "fflate": "^0.8.4",
     "hono": "^4.13.23",
-    "posthog-node": "^6.8.3"
+    "posthog-node": "^6.9.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "@cloudflare/vitest-plugin": "^1.10.0",
+    "@biomejs/biome": "2.6.10",
+    "@cloudflare/vitest-plugin": "^1.11.3",
     "@cloudflare/workers-types": "^5.20261127.1",
     "typescript": "^7.0.2",
     "vitest": "5.1",
-    "wrangler": "^4.169.0"
+    "wrangler": "^4.173.1"
   },
   "overrides": {
     "ws": "^8.23.0"
