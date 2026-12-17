@@ -48,6 +48,7 @@ Lejar is a personal digital service book: every service, receipt and renewal in 
 
 - The name **Lejar** is fixed. It replaced Kereta on 2026-11-20 (`docs/superpowers/specs/2026-11-20-rename-to-lejar-design.md`). The database and photo bucket were recreated as D1 `lejar` and R2 `lejar-receipts`, starting empty.
 - The voice is plain, direct English. Malay terms Malaysian owners actually use (e.g. road tax, minyak hitam, cukai jalan) are welcome where they read naturally.
+- The one exception is the Terms and Privacy pages (`/terms`, `/privacy`, `/ms/terms`, `/ms/privacy`): formal legal English and formal Malay (*bahasa Melayu baku*), with defined terms and numbered clauses. Links and notices about them elsewhere keep the plain voice.
 - There are no other binding identity assets. The current look (navy booklet covers, cream ruled pages, violet visit stamps; see DESIGN.md) and the violet "LEJAR" stamp icon (`design/icon/`) are the incumbent design, not brand commitments.
 
 ## Evidence on Hand

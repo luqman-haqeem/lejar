@@ -467,8 +467,7 @@ describe("the privacy page", () => {
     expect(html).not.toMatch(/no tracking/i);
     expect(html).not.toContain("Everything is stored on Cloudflare");
     expect(html).toContain("PostHog");
-    expect(html).toContain("No ads; never sold.");
-    for (const text of ["your email or your account number", "pages you open", "text on the screen hidden", "corrected", "approximate state", "never gets your email, plates, workshops, amounts, notes or receipt photos"]) {
+    for (const text of ["neither your email address nor your account", "pages that you open", "text on the screen hidden", "you corrected", "approximate state", "never sent your email address, plates, workshops, amounts, notes or receipt photos"]) {
       expect(html).toContain(text);
     }
   });

@@ -13,7 +13,7 @@ export type Env = {
   SCAN_CAP_PER_USER: string;
   /** AI scans allowed per Malaysia day across all users: a backstop on the OpenRouter bill. */
   SCAN_CAP_GLOBAL: string;
-  /** Shown on /privacy for questions and deletion requests. A secret, to keep the address out of the repo. */
+  /** Shown on the Terms and Privacy pages for questions and deletion requests. A secret, to keep the address out of the repo. */
   CONTACT_EMAIL: string;
   /** Web Push (VAPID) public key: the raw P-256 point, base64url. Devices subscribe with it, so never change it casually. */
   VAPID_PUBLIC_KEY: string;

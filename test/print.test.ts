@@ -46,6 +46,17 @@ async function carWithHistory() {
 }
 
 describe("the printable history", () => {
+  it("ends by saying nobody verified it, even with nothing logged", async () => {
+    const line = "Recorded by the owner in Lejar. Not verified by Lejar or the workshops.";
+    const { user, car } = await carWithHistory();
+    const html = await (await get(`/vehicles/${car}/print`, user)).text();
+    expect(html.indexOf(line)).toBeGreaterThan(html.indexOf("Grand total"));
+    // On paper too: nothing on the line is kept off the printout.
+    expect(html).toContain(`<p class="print-unverified">${line}</p>`);
+    const empty = await addCar(user);
+    expect(await (await get(`/vehicles/${empty}/print`, user)).text()).toContain(line);
+  });
+
   it("has the vehicle header, the date it was generated, and every service with its lines", async () => {
     const { user, car } = await carWithHistory();
     const res = await get(`/vehicles/${car}/print`, user);

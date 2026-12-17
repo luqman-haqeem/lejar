@@ -1,4 +1,5 @@
 import { Layout } from "./Layout";
+import { SignInAgreement } from "./SignInAgreement";
 
 export function Login({ error, devLogin = false }: { error?: string; /** Offer the local dev sign-in (localhost only). */ devLogin?: boolean }) {
   return (
@@ -10,6 +11,9 @@ export function Login({ error, devLogin = false }: { error?: string; /** Offer t
         <a class="button" href="/auth/google">
           Sign in with Google
         </a>
+        <p class="agreement">
+          <SignInAgreement />
+        </p>
         {devLogin && (
           <form method="post" action="/auth/dev" class="dev-login">
             <button type="submit" class="secondary">
@@ -18,9 +22,6 @@ export function Login({ error, devLogin = false }: { error?: string; /** Offer t
             <p class="muted">Local development only. Not available on the live site.</p>
           </form>
         )}
-        <p class="footer-links">
-          <a href="/privacy">Privacy</a>
-        </p>
       </section>
     </Layout>
   );

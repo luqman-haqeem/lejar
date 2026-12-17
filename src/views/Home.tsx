@@ -1,6 +1,7 @@
 import { TEMPLATES, type TemplateItem, VEHICLE_TYPE_LABELS, type VehicleType } from "../lib/templates";
 import { fmtKm } from "../lib/km";
 import { Layout } from "./Layout";
+import { SignInAgreement } from "./SignInAgreement";
 
 /** What a scan reads off the receipt, and what each detail does once the visit is saved. */
 const READS: [string, string][] = [
@@ -45,7 +46,7 @@ export function Home() {
       <header class="home-bar">
         <div class="home-wrap">
           <span class="home-name">Lejar</span>
-          <a href="/auth/google">Sign in</a>
+          <a href="/login">Sign in</a>
         </div>
       </header>
 
@@ -61,6 +62,9 @@ export function Home() {
               <a class="button" href="/auth/google">
                 Sign in with Google
               </a>
+              <p class="agreement">
+                <SignInAgreement />
+              </p>
             </div>
             <p class="home-frame">
               <strong>Your first stamp goes here</strong>
@@ -151,8 +155,10 @@ export function Home() {
                 Sign in with Google
               </a>
               <p>
-                Lejar asks Google only for your email. Receipts you scan are read by an AI service;{" "}
-                <a href="/privacy">Privacy</a> says how your data is kept.
+                Lejar asks Google only for your email. Receipts you scan are read by an AI service.
+              </p>
+              <p>
+                <SignInAgreement />
               </p>
             </div>
           </div>
@@ -162,7 +168,10 @@ export function Home() {
       <footer class="home-foot">
         <div class="home-wrap">
           <span>Lejar is Malay for “ledger”.</span>
-          <a href="/privacy">Privacy</a>
+          <nav aria-label="Legal">
+            <a href="/terms">Terms</a>
+            <a href="/privacy">Privacy</a>
+          </nav>
         </div>
       </footer>
     </Layout>

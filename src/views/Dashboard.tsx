@@ -5,6 +5,7 @@ import { fmtKm } from "../lib/km";
 import { vehicleSummary } from "../lib/templates";
 import { GaugeIcon, ScanIcon, StatusIcon } from "./icons";
 import { Layout } from "./Layout";
+import { TermsNotice } from "./TermsNotice";
 import { vehiclePhotoUrl } from "../receipts";
 
 export type VehicleDue = {
@@ -203,10 +204,20 @@ function VehicleCard({ due }: { due: VehicleDue }) {
   );
 }
 
-export function Dashboard({ vehicles, archivedCount }: { vehicles: VehicleDue[]; archivedCount: number }) {
+export function Dashboard({
+  vehicles,
+  archivedCount,
+  termsNotice,
+}: {
+  vehicles: VehicleDue[];
+  archivedCount: number;
+  /** Tell this Owner about the Terms: their account is older than them. */
+  termsNotice: boolean;
+}) {
   if (vehicles.length === 0) {
     return (
       <Layout title="Dashboard" signedIn tab="home">
+        {termsNotice && <TermsNotice />}
         <section class="first-run">
           <h1>Start your service book</h1>
           <p>Every service, receipt and renewal for your car or motorbike, in one booklet.</p>
@@ -247,6 +258,7 @@ export function Dashboard({ vehicles, archivedCount }: { vehicles: VehicleDue[];
   }
   return (
     <Layout title="Dashboard" signedIn tab="home">
+      {termsNotice && <TermsNotice />}
       <h1 class="visually-hidden">Your vehicles</h1>
       {vehicles.map((due) => (
         <VehicleCard due={due} />
