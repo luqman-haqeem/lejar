@@ -1,0 +1,114 @@
+/* The public homepage: the history page of a service book nobody has used yet. Loaded after app.css. */
+
+.home-wrap { max-width: 78rem; margin-inline: auto; padding-inline: 1.25rem; }
+main.home { max-width: none; padding: 0; }
+.home h2 { font-size: clamp(1.75rem, 1.35rem + 1.7vw, 2.75rem); line-height: 1.1; letter-spacing: -0.015em; margin: 0 0 0.75rem; text-wrap: balance; }
+.home p { font-size: 1.125rem; margin: 0; max-width: 60ch; text-wrap: pretty; }
+
+/* ---------- Bar ---------- */
+.home-bar { background: var(--navy); color: var(--navy-ink); }
+.home-bar .home-wrap { display: flex; align-items: center; justify-content: space-between; min-height: 3.5rem; }
+.home-name { font-size: 1.375rem; font-weight: 700; }
+.home-bar a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; font-weight: 600; text-decoration: none; }
+.home-bar a:hover { text-decoration: underline; }
+.home-bar a:focus-visible, .home-close a:focus-visible { outline-color: var(--navy-ink); }
+
+/* ---------- The stamp page ---------- */
+.home-page { background: var(--page); overflow: hidden; }
+.home-frames { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; padding-block: 1.75rem 2.5rem; }
+.home-stamp {
+  --stamp-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 512 512'%3E%3Cfilter id='i' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.07 0.09' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -14 11'/%3E%3C/filter%3E%3Crect width='512' height='512' filter='url(%23i)'/%3E%3C/svg%3E"); /* ink wear; inline, so the frame never waits for a file */
+  position: relative; grid-column: 1 / -1; padding: 2.25rem 1.75rem 2.4rem; color: var(--violet-text);
+  transform: rotate(-1.4deg); transform-origin: 50% 60%;
+  animation: home-strike 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+/* The die's double frame, inked unevenly like the app icon. The words stay solid. */
+.home-stamp::before, .home-stamp::after {
+  content: ""; position: absolute; border-style: solid; border-color: currentColor; pointer-events: none;
+  -webkit-mask: var(--stamp-ink) 0 0 / 20rem 20rem; mask: var(--stamp-ink) 0 0 / 20rem 20rem;
+}
+.home-stamp::before { inset: 0; border-width: 0.3rem; border-radius: 1.1rem; }
+.home-stamp::after { inset: 0.6rem; border-width: 0.1rem; border-radius: 0.65rem; }
+.home-stamp h1 { font-size: clamp(2.3rem, 1.5rem + 3.2vw, 4.5rem); line-height: 1.02; letter-spacing: -0.025em; margin: 0; }
+.home-stamp p { color: var(--ink); margin: 1.1rem 0 1.5rem; max-width: 34ch; }
+.home-stamp .button { min-height: 3.25rem; padding-inline: 1.5rem; font-size: 1.125rem; }
+@keyframes home-strike {
+  from { transform: scale(1.14) rotate(-5deg); opacity: 0.35; filter: blur(0.2rem); }
+  45% { opacity: 1; filter: none; }
+}
+
+.home .home-frame {
+  min-height: 9rem; padding: 1.1rem 1.15rem; border: 2px dashed color-mix(in srgb, var(--field-line) 65%, var(--page)); border-radius: 0.55rem;
+  color: var(--muted); font-size: 1rem; line-height: 1.4; transform: rotate(0.8deg);
+}
+.home .home-frame:nth-child(odd) { transform: rotate(-1deg); }
+.home-frame strong { display: block; margin-bottom: 0.3rem; color: var(--ink); font-size: 1.125rem; line-height: 1.2; }
+.home-frame-empty:nth-child(n + 4) { display: none; }
+
+/* ---------- Ruled rows ---------- */
+.home-rows { margin: 0; border-top: 2px solid var(--ink); }
+.home-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1.25rem; padding: 0.8rem 0; border-bottom: 1px solid var(--rule); }
+.home-rows dt { font-weight: 600; font-size: 1.125rem; }
+.home-rows dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- What the receipt fills in ---------- */
+.home-reads { display: grid; gap: 2.5rem; padding-block: 3.5rem; }
+.home-reads-rows { margin-top: 1.5rem; }
+.home-reads-rows dd { color: var(--muted); max-width: 26ch; }
+.home-check h3 { font-size: 1.375rem; line-height: 1.2; margin: 1.75rem 0 0.5rem; }
+.home-die { width: 13rem; font-size: 1.25rem; padding: 1.1rem 1.2rem 1.2rem; }
+.home-die .stamp-date { font-size: 1.375rem; padding-bottom: 0.5rem; margin-bottom: 0.4rem; }
+.home-die .stamp-shop, .home-die .stamp-figures { font-size: 1.125rem; }
+.home-die .stamp-figures { flex-direction: row; justify-content: space-between; margin-top: 1.5rem; }
+
+/* ---------- Schedule ---------- */
+.home-due { padding-block: 3.5rem; }
+.home-due-head { display: grid; gap: 1.25rem; margin-bottom: 1.5rem; }
+.home-due .segmented { margin: 0; }
+.home-due .segments span { padding-inline: 1.5rem; }
+.home-motorbike { display: none; }
+.home-due:has(input[value="motorbike"]:checked) .home-motorbike { display: block; }
+.home-due:has(input[value="motorbike"]:checked) .home-car { display: none; }
+.home .home-renewals { margin-top: 1.5rem; }
+
+/* ---------- Close ---------- */
+.home-close { background: var(--navy); color: var(--navy-ink); padding-block: 3.5rem; }
+.home-close .home-wrap { display: grid; gap: 1.75rem; }
+.home-close p { color: var(--navy-muted); }
+.home-close .secondary { min-height: 3.25rem; padding-inline: 1.5rem; font-size: 1.125rem; border: 0; background: var(--navy-ink); color: #24305e; }
+.home-close .secondary:hover { background: var(--navy-muted); }
+.home-close p a { color: inherit; }
+.home-close-action p { font-size: 1rem; margin-top: 0.9rem; max-width: 40ch; }
+.home-foot .home-wrap { display: flex; justify-content: space-between; align-items: center; min-height: 4rem; color: var(--muted); }
+.home-foot a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; }
+
+@media (max-width: 22rem) {
+  .home-frames { grid-template-columns: 1fr; }
+  .home .home-frame { min-height: 0; }
+}
+@media (max-width: 30rem) {
+  .home-stamp .button, .home-close .secondary { width: 100%; }
+}
+@media (min-width: 56rem) {
+  .home-wrap { padding-inline: 2.5rem; }
+  .home-bar .home-wrap { min-height: 4rem; }
+  .home-frames { grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(14rem, auto); gap: 1.75rem; padding-block: 2.5rem 3rem; }
+  .home-stamp { grid-area: 1 / 1 / 3 / 4; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 3rem 4rem; }
+  .home-stamp::before { border-width: 0.45rem; border-radius: 1.6rem; }
+  .home-stamp::after { inset: 1rem; border-width: 0.125rem; border-radius: 0.9rem; }
+  .home-stamp p { font-size: 1.375rem; line-height: 1.4; margin: 1.4rem 0 1.75rem; max-width: 46ch; }
+  .home .home-frame { min-height: 0; padding: 1.5rem; }
+  .home-frame strong { font-size: 1.375rem; margin-bottom: 0.5rem; }
+  .home-frame-empty:nth-child(n + 4) { display: block; }
+  .home-reads { grid-template-columns: 1.7fr 1fr; gap: 5rem; padding-block: 6rem; }
+  .home-reads-rows dd { max-width: none; }
+  .home-due { padding-block: 6rem; }
+  .home-due-head { grid-template-columns: 1fr auto; align-items: end; }
+  .home-schedule .home-rows { columns: 2; column-gap: 5rem; }
+  .home-schedule .home-rows > div { break-inside: avoid; }
+  .home-close { padding-block: 5rem; }
+  .home-close .home-wrap { grid-template-columns: 1.4fr 1fr; gap: 5rem; align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-stamp { animation: none; }
+}

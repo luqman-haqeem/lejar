@@ -36,6 +36,8 @@ export function Layout({
   signedIn = false,
   tab,
   stylesheet,
+  description,
+  bare = false,
   children,
 }: {
   title: string;
@@ -44,6 +46,10 @@ export function Layout({
   tab?: Tab;
   /** An extra stylesheet for this page, after app.css. */
   stylesheet?: string;
+  /** For search results and link previews; public pages only. */
+  description?: string;
+  /** The page brings its own <main>, for one wider than the app's column. */
+  bare?: boolean;
   children: Child;
 }) {
   return (
@@ -52,6 +58,13 @@ export function Layout({
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <title>{title === "Lejar" ? title : `${title} · Lejar`}</title>
+        {description && (
+          <>
+            <meta name="description" content={description} />
+            <meta property="og:title" content={title} />
+            <meta property="og:description" content={description} />
+          </>
+        )}
         <script dangerouslySetInnerHTML={{ __html: PREFS_SCRIPT }} />
         <meta name="theme-color" content="#24305e" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#1d2650" media="(prefers-color-scheme: dark)" />
@@ -68,7 +81,7 @@ export function Layout({
         {stylesheet && <link rel="stylesheet" href={stylesheet} />}
       </head>
       <body class={signedIn ? "app" : undefined}>
-        <main>{children}</main>
+        {bare ? children : <main>{children}</main>}
         {signedIn && <TabBar tab={tab} />}
       </body>
     </html>

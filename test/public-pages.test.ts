@@ -1,9 +1,44 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/index";
+import { CAR_TEMPLATE, MOTORBIKE_TEMPLATE } from "../src/lib/templates";
 import { makeUser, sessionHeaders } from "./helpers";
 
 const app = createApp();
+
+describe("the homepage", () => {
+  const home = async (headers: HeadersInit = {}) => app.request("/", { headers }, env);
+
+  it("greets a signed-out visitor at / with a way to sign in and a link to Privacy", async () => {
+    const res = await home();
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("stamped in your book");
+    expect(html).toContain('href="/auth/google"');
+    expect(html).toContain('href="/privacy"');
+    expect(html).not.toContain('class="tabbar"');
+  });
+
+  it("doesn't claim nothing is kept before Save: a scanned photo is, for about a day", async () => {
+    expect(await (await home()).text()).not.toContain("Nothing is saved until");
+  });
+
+  it("is what a forged session cookie gets at /, never a dashboard", async () => {
+    expect(await (await home({ cookie: "lejar_session=forged.cookie" })).text()).toContain("stamped in your book");
+  });
+
+  it("shows the schedules new vehicles really start with", async () => {
+    const html = await (await home()).text();
+    for (const { name } of [...CAR_TEMPLATE, ...MOTORBIKE_TEMPLATE]) expect(html).toContain(name.replace("&", "&amp;"));
+    expect(html).toContain("10,000 km or 6 months");
+  });
+
+  it("gives way to the dashboard once signed in", async () => {
+    const html = await (await home(await sessionHeaders(await makeUser()))).text();
+    expect(html).not.toContain("stamped in your book");
+    expect(html).toContain('class="tabbar"');
+  });
+});
 
 describe("the privacy page", () => {
   it("loads without signing in and explains what's stored, OpenRouter, and how to ask for deletion", async () => {
@@ -61,7 +96,7 @@ describe("adding to the Home Screen", () => {
   });
 
   it("treats an old kereta_session cookie as signed out", async () => {
-    const res = await app.request("/", { headers: { cookie: "kereta_session=anything" } }, env);
+    const res = await app.request("/profile", { headers: { cookie: "kereta_session=anything" } }, env);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/login");
   });
