@@ -493,7 +493,7 @@ button.row-link { width: 100%; background: none; border: 0; border-radius: 0; fo
 .archived-link { text-align: center; margin-top: 1.5rem; }
 .archived-link a { color: var(--muted); }
 .footer-links { margin-top: 2rem; font-size: 0.9rem; }
-.footer-links a { color: var(--muted); }
+.footer-links a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); }
 .prose { line-height: 1.55; max-width: 65ch; }
 .prose ul { padding-left: 1.2rem; color: var(--muted); }
 .prose li { margin-bottom: 0.4rem; }

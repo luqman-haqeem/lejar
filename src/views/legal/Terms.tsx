@@ -5,29 +5,27 @@ const sections = (contactEmail: string): Section[] => [
     title: "Parties and acceptance",
     clauses: [
       <>
-        Lejar is a digital service book for cars and motorbikes, made available through this website (the “
-        <strong>Service</strong>”). The Service is operated by Luqman Haqeem, an individual (the “
+        “<strong>Lejar</strong>” is the digital service book for cars and motorbikes made available through this website. It is operated by Luqman Haqeem, an individual (the “
         <strong>Operator</strong>”), who may be contacted at <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
       </>,
       <>
         In these Terms of Use (the “<strong>Terms</strong>”), “<strong>you</strong>” or the “<strong>User</strong>”
-        means any person who signs in to or uses the Service; “<strong>User Data</strong>” means all information and
-        photographs that a User enters in or uploads to the Service; and “<strong>Privacy Notice</strong>” means the{" "}
-        <DocLink doc="privacy" lang="en" /> of the Service.
+        means any person who signs in to or uses Lejar; “<strong>User Data</strong>” means all information and
+        photographs that a User enters in or uploads to Lejar; and “<strong>Privacy Notice</strong>” means the{" "}
+        <DocLink doc="privacy" lang="en" /> of Lejar.
       </>,
       <>
-        By signing in to the Service, or by continuing to use it after these Terms take effect, you agree to be bound by
-        these Terms. If you do not agree to these Terms, you must not use the Service.
+        By signing in to Lejar, or by continuing to use it after these Terms take effect, you agree to be bound by
+        these Terms. If you do not agree to these Terms, you must not use Lejar.
       </>,
     ],
   },
   {
     title: "Free service",
     clauses: [
-      <>The Service is provided to you free of charge.</>,
+      <>Lejar is provided to you free of charge.</>,
       <>
-        The Operator shall give Users notice before introducing any charge for the Service. No charge shall be payable for
-        any use of the Service made before such notice is given.
+        The Operator shall give Users notice before introducing any charge for Lejar.
       </>,
     ],
   },
@@ -36,11 +34,9 @@ const sections = (contactEmail: string): Section[] => [
     clauses: [
       <>All rights in your User Data remain yours. Nothing in these Terms transfers ownership of User Data to the Operator.</>,
       <>
-        You authorise the Operator to store, process and transmit your User Data solely for the purpose of operating the
-        Service, as set out in the Privacy Notice.
+        You authorise the Operator to store, process and transmit your User Data solely for the purpose of operating Lejar, as set out in the Privacy Notice.
       </>,
-      <>You are responsible for the accuracy of the User Data that you enter in or upload to the Service.</>,
-    ],
+          ],
   },
   {
     title: "Receipt scanning",
@@ -59,16 +55,16 @@ const sections = (contactEmail: string): Section[] => [
     title: "Due dates and service intervals",
     clauses: [
       <>
-        All due dates, due distances and current odometer figures calculated by the Service are estimates derived from the
+        All due dates, due distances and current odometer figures calculated by Lejar are estimates derived from the
         User Data that you have entered.
       </>,
       <>
-        The service intervals supplied with the Service are general figures and have not been determined for your particular
+        The service intervals supplied with Lejar are general figures and have not been determined for your particular
         vehicle.
       </>,
       <>
         The vehicle manufacturer's manual and the advice of your workshop shall take precedence over any due date, due
-        distance or service interval shown by the Service.
+        distance or service interval shown by Lejar.
       </>,
     ],
   },
@@ -76,12 +72,11 @@ const sections = (contactEmail: string): Section[] => [
     title: "Reminders",
     clauses: [
       <>
-        The Service may, at your election, send notifications of matters falling due to your device (“
+        Lejar may, at your election, send notifications of matters falling due to your device (“
         <strong>Reminders</strong>”). Reminders may be delayed or may fail to be delivered.
       </>,
       <>
-        You remain solely responsible for renewing your road tax and insurance on time, and for maintaining your vehicle,
-        whether or not any Reminder is sent or received.
+        You remain solely responsible for renewing your road tax and insurance on time, whether or not any Reminder is sent or received.
       </>,
     ],
   },
@@ -89,11 +84,11 @@ const sections = (contactEmail: string): Section[] => [
     title: "Service histories",
     clauses: [
       <>
-        Every service history shown, printed or exported from the Service consists of records entered by a User. The
+        Every service history shown, printed or exported from Lejar consists of records entered by a User. The
         Operator does not verify those records and gives no assurance as to their accuracy or completeness to any person,
         including a prospective buyer of a vehicle.
       </>,
-      <>You shall not enter any false record in the Service for the purpose of misleading a buyer of a vehicle.</>,
+      <>You shall not enter any false record in Lejar for the purpose of misleading a buyer of a vehicle.</>,
     ],
   },
   {
@@ -102,9 +97,9 @@ const sections = (contactEmail: string): Section[] => [
       <>
         You shall not:
         <ol>
-          <li>attack, disrupt or gain unauthorised access to the Service, or attempt to do so;</li>
+          <li>attack, disrupt or gain unauthorised access to Lejar, or attempt to do so;</li>
           <li>circumvent, or attempt to circumvent, any limit on the number of receipt scans; or</li>
-          <li>upload to the Service any material that is unlawful.</li>
+          <li>upload to Lejar any material that is unlawful.</li>
         </ol>
       </>,
       <>The Operator may block the account of any User who contravenes this section.</>,
@@ -114,12 +109,12 @@ const sections = (contactEmail: string): Section[] => [
     title: "Availability and liability",
     clauses: [
       <>
-        The Service is provided on an “as is” and “as available” basis. The Operator does not undertake that the Service
+        Lejar is provided on an “as is” and “as available” basis. The Operator does not undertake that Lejar
         will be uninterrupted, error-free or available at any particular time.
       </>,
       <>
         To the extent permitted by the laws of Malaysia, and only to that extent, the Operator shall not be liable for any
-        loss or damage arising from the use of, or the inability to use, the Service, including any loss or damage arising
+        loss or damage arising from the use of, or the inability to use, Lejar, including any loss or damage arising
         from a misread receipt, an inaccurate estimate, a delayed or undelivered Reminder, or an inaccurate service history.
       </>,
       <>
@@ -127,7 +122,7 @@ const sections = (contactEmail: string): Section[] => [
         restricted or modified.
       </>,
       <>
-        If the Operator discontinues the Service, the Operator shall aim to give Users not less than thirty (30) days'
+        If the Operator discontinues Lejar, the Operator shall aim to give Users not less than thirty (30) days'
         notice, so that Users may download their User Data.
       </>,
     ],
@@ -140,12 +135,12 @@ const sections = (contactEmail: string): Section[] => [
         these Terms.
       </>,
       <>
-        The Operator shall inform Users of any material amendment by a notice displayed on the dashboard of the Service.
+        The Operator shall inform Users of any material amendment by a notice displayed on the dashboard of Lejar.
         Minor corrections of wording may be made without such notice.
       </>,
       <>
-        By continuing to use the Service after an amendment takes effect, you agree to the amended Terms. If you do not
-        agree to them, you must cease using the Service, and you may delete your account from your Profile.
+        By continuing to use Lejar after an amendment takes effect, you agree to the amended Terms. If you do not
+        agree to them, you must cease using Lejar, and you may delete your account from your Profile.
       </>,
     ],
   },

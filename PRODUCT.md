@@ -38,7 +38,7 @@ Lejar is a personal digital service book: every service, receipt and renewal in 
 - **Phase 1:** Google sign-in (open to any verified account), vehicles (car or motorbike, archivable), editable service schedules with baselines, a manual service log with line items, receipt scan via an OpenRouter vision model, a due-status dashboard (Overdue / Due soon / OK), odometer readings, a print view, and a PWA manifest.
 - **Scan caps:** 20 scans per user per day (Malaysia date) and 300 per day globally. Manual logging is never capped, and the limit message always offers the manual route.
 - **Nothing from a scan is saved until the user presses Save.** Fields the AI couldn't read stay blank and are highlighted.
-- **Locale:** English UI, money in RM, dates shown as DD/MM/YYYY, timezone Asia/Kuala_Lumpur.
+- **Locale:** English UI, money in RM, dates shown as DD/MM/YYYY, timezone Asia/Kuala_Lumpur. The Terms and Privacy pages are also in Malay, and write their dates out.
 - **Stack:** server-rendered Hono JSX on Cloudflare Workers (Free plan, about 10 ms CPU per request), D1, and R2, with only a little vanilla JS. There is no SPA or heavy build toolchain.
 - **Privacy:** each user sees only their own data, and receipt images are served only through an auth-guarded route.
 - **Anti-goals:** ads, a workshop marketplace, teams or shared vehicles, and surprise AI bills.

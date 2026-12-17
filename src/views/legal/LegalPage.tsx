@@ -1,14 +1,16 @@
 import type { Child } from "hono/jsx";
-import { Layout } from "../Layout";
+import { type Lang, Layout } from "../Layout";
 
-export type Lang = "en" | "ms";
 type Doc = "terms" | "privacy";
 
 /**
- * The day the Terms or Privacy text last changed, in either language. A big change to the Terms also needs a notice on
+ * The day each document last changed, in either language. A big change to the Terms also needs a notice on
  * the dashboard (see TermsNotice.tsx); a small wording fix only needs this.
  */
-const LAST_UPDATED = new Date("2026-12-18T00:00:00Z");
+const LAST_UPDATED: Record<Doc, Date> = {
+  terms: new Date("2026-12-18T00:00:00Z"),
+  privacy: new Date("2026-12-18T00:00:00Z"),
+};
 
 /** One numbered part of the document: clause 2 of section 3 is numbered 3.2. */
 export type Section = { title: string; clauses: Child[] };
@@ -27,8 +29,8 @@ const WORDS = {
 const SWITCH_TO = { en: { lang: "ms", name: "Bahasa Melayu" }, ms: { lang: "en", name: "English" } } as const;
 
 /** "18 December 2026" or "18 Disember 2026" */
-const longDate = (lang: Lang) =>
-  LAST_UPDATED.toLocaleDateString(WORDS[lang].locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const longDate = (date: Date, lang: Lang) =>
+  date.toLocaleDateString(WORDS[lang].locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** A link from one legal document to another, in the same language. */
 export function DocLink({ doc, lang }: { doc: Doc; lang: Lang }) {
@@ -53,7 +55,7 @@ export function LegalPage({ doc, lang, sections }: { doc: Doc; lang: Lang; secti
         </p>
         <h1>{words.titles[doc]}</h1>
         <p class="muted">
-          {words.updated}: {longDate(lang)}
+          {words.updated}: {longDate(LAST_UPDATED[doc], lang)}
         </p>
         {sections.map((section, s) => (
           <section>

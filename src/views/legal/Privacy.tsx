@@ -1,21 +1,19 @@
-import { SESSION_TTL_MS } from "../../session";
+import { SESSION_DAYS } from "../../session";
 import { DocLink, LegalPage, type Section } from "./LegalPage";
-
-export const SESSION_DAYS = SESSION_TTL_MS / (24 * 60 * 60 * 1000);
 
 const sections = (contactEmail: string): Section[] => [
   {
     title: "Introduction",
     clauses: [
       <>
-        Lejar is a personal vehicle service book (the “<strong>Service</strong>”) operated by Luqman Haqeem, an individual
-        (the “<strong>Operator</strong>”). This Privacy Notice states what the Service stores about you and for what
-        purpose. “<strong>You</strong>” or the “<strong>User</strong>” means any person who signs in to or uses the Service.
-        The use of the Service is subject to the <DocLink doc="terms" lang="en" />.
+        “<strong>Lejar</strong>” is a personal vehicle service book operated by Luqman Haqeem, an individual
+        (the “<strong>Operator</strong>”). This Privacy Notice states what Lejar stores about you and for what
+        purpose. “<strong>You</strong>” or the “<strong>User</strong>” means any person who signs in to or uses Lejar.
+        The use of Lejar is subject to the <DocLink doc="terms" lang="en" />.
       </>,
       <>
-        The Service is made available at lejar.simpanresit.com but is separate from Simpan Resit. It has its own sign-in,
-        keeps its own data and is subject to this Privacy Notice alone. No data is shared between the two.
+        Lejar is made available at lejar.simpanresit.com but is separate from Simpan Resit. It has its own sign-in,
+        keeps its own data and has this Privacy Notice of its own. No data is shared between the two.
       </>,
     ],
   },
@@ -23,10 +21,10 @@ const sections = (contactEmail: string): Section[] => [
     title: "Data stored",
     clauses: [
       <>
-        The Service stores the following data:
+        Lejar stores the following data:
         <ol>
           <li>
-            your <strong>Google email</strong> address and Google account identifier, obtained when you sign in. The Service
+            your <strong>Google email</strong> address and Google account identifier, obtained when you sign in. Lejar
             requests nothing else from Google, and in particular does not request your name, contacts or files;
           </li>
           <li>
@@ -42,11 +40,11 @@ const sections = (contactEmail: string): Section[] => [
             <strong>photo of each vehicle</strong>. These are stored privately and are visible only to you;
           </li>
           <li>a count of your receipt scans for each day; and</li>
-          <li>if you turn on Reminders, the data described in section 4.</li>
+          <li>the data relating to Reminders described in section 4.</li>
         </ol>
       </>,
       <>
-        The Service places on your device a sign-in cookie, which keeps you signed in for {SESSION_DAYS} days, and a further
+        Lejar places on your device a sign-in cookie, which keeps you signed in for {SESSION_DAYS} days, and a further
         short-lived cookie while you sign in with Google.
       </>,
     ],
@@ -70,7 +68,7 @@ const sections = (contactEmail: string): Section[] => [
     title: "Reminders",
     clauses: [
       <>
-        If you turn on reminders of matters falling due (“<strong>Reminders</strong>”) on a device, the Service stores the{" "}
+        If you turn on reminders of matters falling due (“<strong>Reminders</strong>”) on a device, Lejar stores the{" "}
         <strong>push address</strong> of that device, the <strong>encryption keys</strong> issued by its browser for that
         address, and the date on which Reminders were turned on.
       </>,
@@ -83,6 +81,10 @@ const sections = (contactEmail: string): Section[] => [
         The push address and keys of a device are deleted when you turn off Reminders on that device, when the push service
         reports that the address is no longer valid, or when your account is deleted.
       </>,
+      <>
+        For each of your vehicles, Lejar also keeps a record of the due statuses already shown or sent to you, so that
+        you are not reminded of the same matter twice.
+      </>,
     ],
   },
   {
@@ -93,15 +95,15 @@ const sections = (contactEmail: string): Section[] => [
         choose to scan are sent to OpenRouter as described in section 3, Reminders which you turn on are sent through a push
         service as described in section 4, and usage counts are sent to PostHog as described in section 6.
       </>,
-      <>The Service carries no advertising.</>,
-      <>The Service is hosted on Cloudflare, where your vehicles, services and photos are stored.</>,
+      <>Lejar carries no advertising.</>,
+      <>Lejar is hosted on Cloudflare, where your vehicles, services and photos are stored.</>,
     ],
   },
   {
     title: "Usage counts",
     clauses: [
       <>
-        In order to ascertain how the Service is used and what should be improved, the Service sends usage counts to{" "}
+        In order to ascertain how Lejar is used and what should be improved, Lejar sends usage counts to{" "}
         <strong>PostHog</strong>, in the United States. PostHog receives:
         <ol>
           <li>
@@ -140,7 +142,7 @@ const sections = (contactEmail: string): Section[] => [
         on your Profile, to keep a copy of your vehicles, services and photos.
       </>,
       <>
-        Upon deletion, your account is removed from the Service immediately. Your usage counts held by{" "}
+        Upon deletion, your account is removed from Lejar immediately. Your usage counts held by{" "}
         <strong>PostHog</strong> are removed within a few days of deletion.
       </>,
       <>

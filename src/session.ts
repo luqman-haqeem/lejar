@@ -2,7 +2,8 @@ import { b64url, fromB64url } from "./encoding";
 
 // Session cookie value: base64url("<userId>|<expiresMs>") + "." + base64url(HMAC-SHA256).
 
-export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const SESSION_DAYS = 30;
+export const SESSION_TTL_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
 
 const enc = new TextEncoder();
 

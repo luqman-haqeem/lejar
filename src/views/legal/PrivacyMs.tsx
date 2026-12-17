@@ -1,20 +1,20 @@
+import { SESSION_DAYS } from "../../session";
 import { DocLink, LegalPage, type Section } from "./LegalPage";
-import { SESSION_DAYS } from "./Privacy";
 
 const sections = (contactEmail: string): Section[] => [
   {
     title: "Pengenalan",
     clauses: [
       <>
-        Lejar ialah buku servis kenderaan peribadi (“<strong>Perkhidmatan</strong>”) yang dikendalikan oleh Luqman Haqeem,
+        “<strong>Lejar</strong>” ialah buku servis kenderaan peribadi yang dikendalikan oleh Luqman Haqeem,
         seorang individu (“<strong>Pengendali</strong>”). Notis Privasi ini menyatakan perkara yang disimpan oleh
-        Perkhidmatan tentang anda dan tujuannya. “<strong>Anda</strong>” atau “<strong>Pengguna</strong>” bermaksud mana-mana
-        orang yang mendaftar masuk ke atau menggunakan Perkhidmatan. Penggunaan Perkhidmatan adalah tertakluk kepada{" "}
+        Lejar tentang anda dan tujuannya. “<strong>Anda</strong>” atau “<strong>Pengguna</strong>” bermaksud mana-mana
+        orang yang mendaftar masuk ke atau menggunakan Lejar. Penggunaan Lejar adalah tertakluk kepada{" "}
         <DocLink doc="terms" lang="ms" />.
       </>,
       <>
-        Perkhidmatan disediakan di lejar.simpanresit.com tetapi berasingan daripada Simpan Resit. Perkhidmatan mempunyai
-        daftar masuknya sendiri, menyimpan datanya sendiri dan tertakluk kepada Notis Privasi ini sahaja. Tiada data dikongsi
+        Lejar disediakan di lejar.simpanresit.com tetapi berasingan daripada Simpan Resit. Lejar mempunyai
+        daftar masuknya sendiri, menyimpan datanya sendiri dan mempunyai Notis Privasi ini sebagai notisnya sendiri. Tiada data dikongsi
         antara kedua-duanya.
       </>,
     ],
@@ -23,18 +23,18 @@ const sections = (contactEmail: string): Section[] => [
     title: "Data yang disimpan",
     clauses: [
       <>
-        Perkhidmatan menyimpan data yang berikut:
+        Lejar menyimpan data yang berikut:
         <ol>
           <li>
             alamat <strong>e-mel Google</strong> dan pengecam akaun Google anda, yang diperoleh apabila anda mendaftar masuk.
-            Perkhidmatan tidak meminta apa-apa lagi daripada Google, dan khususnya tidak meminta nama, kenalan atau fail anda;
+            Lejar tidak meminta apa-apa lagi daripada Google, dan khususnya tidak meminta nama, kenalan atau fail anda;
           </li>
           <li>
             <strong>kenderaan</strong> yang anda tambah, iaitu nama, nombor plat, jenama, model, tahun, tarikh cukai jalan dan
             insurans, syarikat insurans serta jadual servis bagi setiap kenderaan;
           </li>
           <li>
-            <strong>servis</strong> yang anda rekodkan, iaitu tarikh, bacaan odometer, bengkel, kos, butiran dan catatannya,
+            <strong>servis</strong> yang anda rekodkan, iaitu tarikh, bacaan odometer, bengkel, kos, butiran item dan catatannya,
             serta apa-apa bacaan odometer lain yang anda tambah;
           </li>
           <li>
@@ -43,11 +43,11 @@ const sections = (contactEmail: string): Section[] => [
             anda;
           </li>
           <li>bilangan imbasan resit anda bagi setiap hari; dan</li>
-          <li>jika anda menghidupkan Peringatan, data yang diterangkan dalam bahagian 4.</li>
+          <li>data berkaitan Peringatan yang diterangkan dalam bahagian 4.</li>
         </ol>
       </>,
       <>
-        Perkhidmatan meletakkan pada peranti anda satu kuki daftar masuk, yang mengekalkan anda dalam keadaan berdaftar masuk
+        Lejar meletakkan pada peranti anda satu kuki daftar masuk, yang mengekalkan anda dalam keadaan berdaftar masuk
         selama {SESSION_DAYS} hari, dan satu lagi kuki jangka pendek semasa anda mendaftar masuk dengan Google.
       </>,
     ],
@@ -74,7 +74,7 @@ const sections = (contactEmail: string): Section[] => [
     clauses: [
       <>
         Jika anda menghidupkan peringatan tentang perkara yang hampir atau telah sampai tarikh akhirnya (“
-        <strong>Peringatan</strong>”) pada sesuatu peranti, Perkhidmatan menyimpan <strong>alamat tolak</strong> (push
+        <strong>Peringatan</strong>”) pada sesuatu peranti, Lejar menyimpan <strong>alamat tolak</strong> (push
         address) peranti tersebut, <strong>kunci penyulitan</strong> yang dikeluarkan oleh pelayarnya bagi alamat itu, dan
         tarikh Peringatan dihidupkan.
       </>,
@@ -87,6 +87,10 @@ const sections = (contactEmail: string): Section[] => [
         Alamat tolak dan kunci sesuatu peranti dipadamkan apabila anda mematikan Peringatan pada peranti tersebut, apabila
         perkhidmatan tolak melaporkan bahawa alamat itu tidak lagi sah, atau apabila akaun anda dipadamkan.
       </>,
+      <>
+        Bagi setiap kenderaan anda, Lejar juga menyimpan rekod status tarikh akhir yang telah dipaparkan atau dihantar
+        kepada anda, supaya anda tidak diingatkan tentang perkara yang sama dua kali.
+      </>,
     ],
   },
   {
@@ -98,15 +102,15 @@ const sections = (contactEmail: string): Section[] => [
         bahagian 3, Peringatan yang anda hidupkan dihantar melalui perkhidmatan tolak sebagaimana yang diterangkan dalam
         bahagian 4, dan kiraan penggunaan dihantar kepada PostHog sebagaimana yang diterangkan dalam bahagian 6.
       </>,
-      <>Perkhidmatan tidak memaparkan apa-apa iklan.</>,
-      <>Perkhidmatan dihoskan di Cloudflare, tempat kenderaan, servis dan gambar anda disimpan.</>,
+      <>Lejar tidak memaparkan apa-apa iklan.</>,
+      <>Lejar dihoskan di Cloudflare, tempat kenderaan, servis dan gambar anda disimpan.</>,
     ],
   },
   {
     title: "Kiraan penggunaan",
     clauses: [
       <>
-        Bagi mengetahui cara Perkhidmatan digunakan dan perkara yang patut ditambah baik, Perkhidmatan menghantar kiraan
+        Bagi mengetahui cara Lejar digunakan dan perkara yang patut ditambah baik, Lejar menghantar kiraan
         penggunaan kepada <strong>PostHog</strong>, di Amerika Syarikat. PostHog menerima:
         <ol>
           <li>
@@ -146,7 +150,7 @@ const sections = (contactEmail: string): Section[] => [
         salinan kenderaan, servis dan gambar anda.
       </>,
       <>
-        Apabila dipadamkan, akaun anda dikeluarkan daripada Perkhidmatan serta-merta. Kiraan penggunaan anda yang disimpan oleh{" "}
+        Apabila dipadamkan, akaun anda dikeluarkan daripada Lejar serta-merta. Kiraan penggunaan anda yang disimpan oleh{" "}
         <strong>PostHog</strong> dikeluarkan dalam tempoh beberapa hari selepas pemadaman.
       </>,
       <>
