@@ -238,6 +238,12 @@ export function Profile({
         <h2>Account</h2>
         <ul class="rows">
           <li>
+            <a class="row-link" href="/terms">
+              <span>Terms</span>
+              <ChevronIcon />
+            </a>
+          </li>
+          <li>
             <a class="row-link" href="/privacy">
               <span>Privacy</span>
               <ChevronIcon />

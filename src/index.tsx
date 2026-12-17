@@ -20,7 +20,10 @@ import { userExists } from "./users";
 import { vehicleRoutes } from "./vehicles";
 import { Home } from "./views/Home";
 import { Login } from "./views/Login";
-import { Privacy } from "./views/Privacy";
+import { Privacy } from "./views/legal/Privacy";
+import { PrivacyMs } from "./views/legal/PrivacyMs";
+import { Terms } from "./views/legal/Terms";
+import { TermsMs } from "./views/legal/TermsMs";
 
 /**
  * Injectable for tests: the fetch used for Google, the one used for OpenRouter, the one used for Web
@@ -61,7 +64,10 @@ export function createApp(deps: AppDeps = {}) {
 
   app.get("/healthz", (c) => c.text("ok"));
   app.get("/login", (c) => c.html(<Login devLogin={devLoginAllowed(c)} />));
+  app.get("/terms", (c) => c.html(<Terms contactEmail={c.env.CONTACT_EMAIL} />));
+  app.get("/ms/terms", (c) => c.html(<TermsMs contactEmail={c.env.CONTACT_EMAIL} />));
   app.get("/privacy", (c) => c.html(<Privacy contactEmail={c.env.CONTACT_EMAIL} />));
+  app.get("/ms/privacy", (c) => c.html(<PrivacyMs contactEmail={c.env.CONTACT_EMAIL} />));
   app.route("/", authRoutes(deps.fetchFn));
 
   app.use("*", async (c, next) => {

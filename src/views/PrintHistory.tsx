@@ -80,6 +80,7 @@ export function PrintHistory({
           </p>
         </>
       )}
+      <p class="print-unverified">Recorded by the owner in Lejar. Not verified by Lejar or the workshops.</p>
       <script src="/app.js" defer></script>
     </Layout>
   );

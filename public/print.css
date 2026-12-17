@@ -17,6 +17,7 @@
 .print-lines .tag.category { white-space: nowrap; }
 .amount { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .print-total { display: flex; justify-content: space-between; font-size: 1.1rem; margin-top: 1rem; padding-top: 0.6rem; border-top: 2px solid var(--ink); color: var(--ink); }
+.print-unverified { margin: 1.25rem 0 0; font-size: 0.82rem; color: var(--muted); break-inside: avoid; }
 
 /* Narrow phone screens: workshop on its own line under date and odometer. */
 @media screen and (max-width: 30rem) {

@@ -1,6 +1,9 @@
 import type { Child } from "hono/jsx";
 import { HomeIcon, ProfileIcon, ScanIcon } from "./icons";
 
+/** The languages pages come in. */
+export type Lang = "en" | "ms";
+
 export type Tab = "home" | "scan" | "profile";
 
 /**
@@ -33,6 +36,7 @@ function TabBar({ tab }: { tab?: Tab }) {
 
 export function Layout({
   title,
+  lang = "en",
   signedIn = false,
   tab,
   stylesheet,
@@ -41,6 +45,8 @@ export function Layout({
   children,
 }: {
   title: string;
+  /** The language the page is written in: the app is in English, the legal pages in Malay too. */
+  lang?: Lang;
   signedIn?: boolean;
   /** The tab this page is, if it is one; deeper pages leave it unset. */
   tab?: Tab;
@@ -53,7 +59,7 @@ export function Layout({
   children: Child;
 }) {
   return (
-    <html lang="en">
+    <html lang={lang}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />

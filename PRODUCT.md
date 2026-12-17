@@ -38,7 +38,7 @@ Lejar is a personal digital service book: every service, receipt and renewal in 
 - **Phase 1:** Google sign-in (open to any verified account), vehicles (car or motorbike, archivable), editable service schedules with baselines, a manual service log with line items, receipt scan via an OpenRouter vision model, a due-status dashboard (Overdue / Due soon / OK), odometer readings, a print view, and a PWA manifest.
 - **Scan caps:** 20 scans per user per day (Malaysia date) and 300 per day globally. Manual logging is never capped, and the limit message always offers the manual route.
 - **Nothing from a scan is saved until the user presses Save.** Fields the AI couldn't read stay blank and are highlighted.
-- **Locale:** English UI, money in RM, dates shown as DD/MM/YYYY, timezone Asia/Kuala_Lumpur.
+- **Locale:** English UI, money in RM, dates shown as DD/MM/YYYY, timezone Asia/Kuala_Lumpur. The Terms and Privacy pages are also in Malay, and write their dates out.
 - **Stack:** server-rendered Hono JSX on Cloudflare Workers (Free plan, about 10 ms CPU per request), D1, and R2, with only a little vanilla JS. There is no SPA or heavy build toolchain.
 - **Privacy:** each user sees only their own data, and receipt images are served only through an auth-guarded route.
 - **Anti-goals:** ads, a workshop marketplace, teams or shared vehicles, and surprise AI bills.
@@ -48,6 +48,7 @@ Lejar is a personal digital service book: every service, receipt and renewal in 
 
 - The name **Lejar** is fixed. It replaced Kereta on 2026-11-20 (`docs/superpowers/specs/2026-11-20-rename-to-lejar-design.md`). The database and photo bucket were recreated as D1 `lejar` and R2 `lejar-receipts`, starting empty.
 - The voice is plain, direct English. Malay terms Malaysian owners actually use (e.g. road tax, minyak hitam, cukai jalan) are welcome where they read naturally.
+- The one exception is the Terms and Privacy pages (`/terms`, `/privacy`, `/ms/terms`, `/ms/privacy`): formal legal English and formal Malay (*bahasa Melayu baku*), with defined terms and numbered clauses. Links and notices about them elsewhere keep the plain voice.
 - There are no other binding identity assets. The current look (navy booklet covers, cream ruled pages, violet visit stamps; see DESIGN.md) and the violet "LEJAR" stamp icon (`design/icon/`) are the incumbent design, not brand commitments.
 
 ## Evidence on Hand

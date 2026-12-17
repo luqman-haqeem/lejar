@@ -31,6 +31,7 @@ main.home { max-width: none; padding: 0; }
 .home-stamp::after { inset: 0.6rem; border-width: 0.1rem; border-radius: 0.65rem; }
 .home-stamp h1 { font-size: clamp(2.3rem, 1.5rem + 3.2vw, 4.5rem); line-height: 1.02; letter-spacing: -0.025em; margin: 0; }
 .home-stamp p { color: var(--ink); margin: 1.1rem 0 1.5rem; max-width: 34ch; }
+.home-stamp .agreement { color: var(--muted); font-size: 1rem; margin: 0.9rem 0 0; }
 .home-stamp .button { min-height: 3.25rem; padding-inline: 1.5rem; font-size: 1.125rem; }
 @keyframes home-strike {
   from { transform: scale(1.14) rotate(-5deg); opacity: 0.35; filter: blur(0.2rem); }
@@ -80,6 +81,7 @@ main.home { max-width: none; padding: 0; }
 .home-close p a { color: inherit; }
 .home-close-action p { font-size: 1rem; margin-top: 0.9rem; max-width: 40ch; }
 .home-foot .home-wrap { display: flex; justify-content: space-between; align-items: center; min-height: 4rem; color: var(--muted); }
+.home-foot nav { display: flex; gap: 1.25rem; }
 .home-foot a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; }
 
 @media (max-width: 22rem) {
@@ -96,7 +98,7 @@ main.home { max-width: none; padding: 0; }
   .home-stamp { grid-area: 1 / 1 / 3 / 4; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 3rem 4rem; }
   .home-stamp::before { border-width: 0.45rem; border-radius: 1.6rem; }
   .home-stamp::after { inset: 1rem; border-width: 0.125rem; border-radius: 0.9rem; }
-  .home-stamp p { font-size: 1.375rem; line-height: 1.4; margin: 1.4rem 0 1.75rem; max-width: 46ch; }
+  .home-stamp p:not(.agreement) { font-size: 1.375rem; line-height: 1.4; margin: 1.4rem 0 1.75rem; max-width: 46ch; }
   .home .home-frame { min-height: 0; padding: 1.5rem; }
   .home-frame strong { font-size: 1.375rem; margin-bottom: 0.5rem; }
   .home-frame-empty:nth-child(n + 4) { display: block; }
