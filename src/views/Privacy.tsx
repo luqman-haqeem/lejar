@@ -9,7 +9,7 @@ export function Privacy({ contactEmail }: { contactEmail: string }) {
     <Layout title="Privacy">
       <article class="prose">
         <p class="crumb">
-          <a href="/login">← Lejar</a>
+          <a href="/">← Lejar</a>
         </p>
         <h1>Privacy</h1>
         <p>Lejar is a personal vehicle service book. This page explains what it keeps about you and why.</p>

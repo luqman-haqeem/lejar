@@ -18,6 +18,7 @@ import { runScheduled } from "./scheduled";
 import { serviceRoutes } from "./services";
 import { userExists } from "./users";
 import { vehicleRoutes } from "./vehicles";
+import { Home } from "./views/Home";
 import { Login } from "./views/Login";
 import { Privacy } from "./views/Privacy";
 
@@ -65,8 +66,8 @@ export function createApp(deps: AppDeps = {}) {
 
   app.use("*", async (c, next) => {
     const userId = await verifySession(getCookie(c, SESSION_COOKIE), c.env.SESSION_SECRET);
-    // A missing or invalid cookie has nothing worth clearing.
-    if (userId === null) return c.redirect("/login", 302);
+    // A missing or invalid cookie has nothing worth clearing. Signed out, / is the public homepage.
+    if (userId === null) return c.req.path === "/" ? c.html(<Home />) : c.redirect("/login", 302);
     // A validly signed cookie can outlive its Owner (ADR 0003): clear it rather than serve a missing account.
     if (!(await userExists(c.env.DB, userId))) return endSession(c);
     c.set("userId", userId);

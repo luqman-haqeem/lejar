@@ -7,14 +7,14 @@ import { cookieValue, fakeGoogle, signInThroughGoogle } from "./fake-google";
 const app = createApp();
 
 describe("route guard and sign-in page", () => {
-  it("redirects a signed-out visitor from the dashboard to sign-in", async () => {
-    const res = await app.request("/", {}, env);
+  it("redirects a signed-out visitor from an app page to sign-in", async () => {
+    const res = await app.request("/vehicles/1", {}, env);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/login");
   });
 
   it("redirects a forged session cookie to sign-in", async () => {
-    const res = await app.request("/", { headers: { cookie: "lejar_session=forged.cookie" } }, env);
+    const res = await app.request("/profile", { headers: { cookie: "lejar_session=forged.cookie" } }, env);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/login");
   });
