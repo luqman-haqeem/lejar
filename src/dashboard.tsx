@@ -2,9 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "./app-types";
 import { dashboardData, type DashboardVehicle } from "./db";
 import { estimateKm, expiryStatus, itemDue, odometerState, sortByUrgency } from "./lib/due";
-import { getUserCreatedAt } from "./users";
 import { Dashboard, type VehicleDue } from "./views/Dashboard";
-import { predatesTerms } from "./views/TermsNotice";
 
 export function vehicleDue({ vehicle, items, lastDone, readings }: DashboardVehicle, today: string): VehicleDue {
   const estKm = estimateKm(readings, today);
@@ -25,19 +23,9 @@ export function dashboardRoutes() {
   const routes = new Hono<AppEnv>();
 
   routes.get("/", async (c) => {
-    const userId = c.get("userId");
-    const [{ vehicles, archivedCount }, createdAt] = await Promise.all([
-      dashboardData(c.env.DB, userId),
-      getUserCreatedAt(c.env.DB, userId),
-    ]);
+    const { vehicles, archivedCount } = await dashboardData(c.env.DB, c.get("userId"));
     const today = c.get("today");
-    return c.html(
-      <Dashboard
-        vehicles={vehicles.map((v) => vehicleDue(v, today))}
-        archivedCount={archivedCount}
-        termsNotice={createdAt !== null && predatesTerms(createdAt)}
-      />,
-    );
+    return c.html(<Dashboard vehicles={vehicles.map((v) => vehicleDue(v, today))} archivedCount={archivedCount} />);
   });
 
   return routes;
