@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/index";
 import { CAR_TEMPLATE, MOTORBIKE_TEMPLATE } from "../src/lib/templates";
-import { makeUser, postForm, sessionHeaders } from "./helpers";
+import { makeUser, sessionHeaders } from "./helpers";
 
 const app = createApp();
 
@@ -191,30 +191,6 @@ describe("links to the Terms and Privacy", () => {
     const account = html.slice(html.indexOf("<h2>Account</h2>"));
     expect(account).toContain('href="/terms"');
     expect(account).toContain('href="/privacy"');
-  });
-});
-
-describe("the dashboard notice of the Terms", () => {
-  const dashboardOf = async (createdAt: string, withVehicle = false) => {
-    const user = await makeUser();
-    await env.DB.prepare("UPDATE users SET created_at = ? WHERE id = ?").bind(createdAt, user).run();
-    if (withVehicle) await postForm(app, "/vehicles", user, { type: "car", name: "Myvi" });
-    return (await app.request("/", { headers: await sessionHeaders(user) }, env)).text();
-  };
-
-  it.each([false, true])("shows to an account made before they went live, linking to both (with a vehicle: %s)", async (withVehicle) => {
-    const html = await dashboardOf("2026-12-01T03:00:00.000Z", withVehicle);
-    const notice = html.match(/<aside[^>]*id="terms-notice"[\s\S]*?<\/aside>/)?.[0];
-    expect(notice).toContain('href="/terms"');
-    expect(notice).toContain('href="/privacy"');
-    expect(notice).toContain("Dismiss");
-    // Remembered on the device, like theme and text size.
-    expect(notice).toContain("localStorage");
-  });
-
-  it("doesn't show to an account made after", async () => {
-    expect(await dashboardOf("2026-12-20T03:00:00.000Z")).not.toContain("terms-notice");
-    expect(await dashboardOf("2026-12-20T03:00:00.000Z", true)).not.toContain("terms-notice");
   });
 });
 

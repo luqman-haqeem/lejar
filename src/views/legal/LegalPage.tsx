@@ -5,7 +5,7 @@ type Doc = "terms" | "privacy";
 
 /**
  * The day each document last changed, in either language. A big change to the Terms also needs a notice on
- * the dashboard (see TermsNotice.tsx); a small wording fix only needs this.
+ * the dashboard (Terms 10.2; the one for their launch is in PR #60); a small wording fix only needs this.
  */
 const LAST_UPDATED: Record<Doc, Date> = {
   terms: new Date("2026-12-18T00:00:00Z"),

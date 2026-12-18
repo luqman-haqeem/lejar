@@ -29,12 +29,6 @@ export async function getUserEmail(db: D1Database, userId: number): Promise<stri
   return row?.email ?? null;
 }
 
-/** When a user first signed in, as an ISO timestamp in UTC. */
-export async function getUserCreatedAt(db: D1Database, userId: number): Promise<string | null> {
-  const row = await db.prepare("SELECT created_at FROM users WHERE id = ?").bind(userId).first<{ created_at: string }>();
-  return row?.created_at ?? null;
-}
-
 /** Whether a user still exists: a session for one that doesn't (deleted, see ADR 0003) must not be honoured. */
 export async function userExists(db: D1Database, userId: number): Promise<boolean> {
   return (await db.prepare("SELECT 1 FROM users WHERE id = ?").bind(userId).first()) !== null;
