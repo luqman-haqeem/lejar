@@ -20,7 +20,8 @@
 		"binding": "ASSETS"
 	},
 	"vars": {
-		"SCAN_MODEL": "google/gemini-2.5-flash",
+		// The first model reads receipts; the next ones are tried in order if it fails. Check a change with scripts/scan-eval.ts.
+		"SCAN_MODEL": "anthropic/claude-haiku-5.5,google/gemini-3.1-flash-lite",
 		"SCAN_CAP_PER_USER": "20",
 		"SCAN_CAP_GLOBAL": "300",
 		// Web Push: every device subscribed with this key; changing it turns reminders off everywhere.
