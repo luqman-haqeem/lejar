@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { scanReceipt } from "../src/openrouter";
 
 const TODAY = "2026-11-18";
-const config = { apiKey: "test-key", model: "google/gemini-2.5-flash" };
+const config = { apiKey: "test-key", model: "maker/main-model, maker/backup-model" };
 const image = { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), contentType: "image/jpeg" };
 
 /** A fake OpenRouter that records requests and answers with the given message content. */
@@ -27,13 +27,13 @@ describe("asking the model to read a receipt", () => {
     expect(req.method).toBe("POST");
     expect(req.headers.get("authorization")).toBe("Bearer test-key");
     const body = (await req.json()) as any;
-    expect(body.model).toBe("google/gemini-2.5-flash");
+    expect(body.models).toEqual(["maker/main-model", "maker/backup-model"]);
     expect(body.response_format.type).toBe("json_schema");
     const schema = body.response_format.json_schema.schema;
     expect(Object.keys(schema.properties).sort()).toEqual(["date", "lines", "odometer_km", "total", "workshop"]);
     // Plain types only: no ["string", "null"] unions, which not every provider's strict mode accepts.
     expect(JSON.stringify(schema)).not.toMatch(/"type":\[/);
-    expect(body.provider).toEqual({ require_parameters: true });
+    expect(body.provider).toEqual({ require_parameters: true, zdr: true, data_collection: "deny" });
     const parts = body.messages[0].content;
     const imagePart = parts.find((p: any) => p.type === "image_url");
     expect(imagePart.image_url.url).toBe("data:image/png;base64,/9j/2Q==");

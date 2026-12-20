@@ -88,6 +88,11 @@ export function parseScanResponse(raw: string, today: string): ScanResult | null
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 export const SCAN_TIMEOUT_MS = 25_000;
+/**
+ * Room for a long receipt plus the model's thinking. OpenRouter refuses a scan (402) unless the
+ * balance covers this many tokens, and without it assumes the model's maximum (65,536 for Gemini).
+ */
+const SCAN_MAX_TOKENS = 8_192;
 
 const str = (description: string) => ({ type: "string", description });
 
@@ -133,6 +138,7 @@ the grand total in RM, and each line item with its amount in RM. For a part, als
 position and warranty when written. Dates on Malaysian receipts are usually
 day/month/year; return them as YYYY-MM-DD. Use "" for anything you can't read with confidence: don't guess.`;
 
+/** `model` is one OpenRouter model, or several separated by commas: the first is used, the rest are tried in order if it fails. */
 export type ScanConfig = { apiKey: string; model: string };
 export type ReceiptImage = { bytes: Uint8Array | ArrayBuffer; contentType: string };
 
@@ -147,13 +153,14 @@ export async function scanReceipt(
   today: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<ScanResult | null> {
+  const models = config.model.split(",").map((m) => m.trim()).filter(Boolean);
   try {
     const dataUrl = `data:${image.contentType};base64,${Buffer.from(image.bytes).toString("base64")}`;
     const res = await fetchFn(OPENROUTER_URL, {
       method: "POST",
       headers: { authorization: `Bearer ${config.apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({
-        model: config.model,
+        models,
         messages: [
           {
             role: "user",
@@ -164,9 +171,11 @@ export async function scanReceipt(
           },
         ],
         response_format: { type: "json_schema", json_schema: { name: "receipt", strict: true, schema: RECEIPT_SCHEMA } },
-        // Only route to a provider that honours response_format.
-        provider: { require_parameters: true },
-        temperature: 0,
+        // Only route to a provider that honours response_format. This rules out any provider that lacks
+        // one of the other settings too, so don't add one (such as temperature) that newer models dropped.
+        // Receipts can carry names, phone numbers and plates: only providers that keep nothing and train on nothing.
+        provider: { require_parameters: true, zdr: true, data_collection: "deny" },
+        max_tokens: SCAN_MAX_TOKENS,
       }),
       signal: AbortSignal.timeout(SCAN_TIMEOUT_MS),
     });
@@ -174,7 +183,9 @@ export async function scanReceipt(
       console.warn("receipt scan failed", res.status, (await res.text()).slice(0, 500));
       return null;
     }
-    const reply = (await res.json()) as { choices?: { message?: { content?: unknown } }[]; error?: unknown };
+    const reply = (await res.json()) as { model?: string; choices?: { message?: { content?: unknown } }[]; error?: unknown };
+    // The reply names a dated version of the model, such as anthropic/claude-haiku-5.5-20261007.
+    if (reply.model && !reply.model.startsWith(models[0])) console.warn("receipt scan used a fallback model", reply.model);
     const content = reply.choices?.[0]?.message?.content;
     const result = typeof content === "string" ? parseScanResponse(content, today) : null;
     if (!result) console.warn("receipt scan unusable", JSON.stringify(reply.error ?? content ?? reply).slice(0, 500));
