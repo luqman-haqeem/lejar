@@ -1,7 +1,7 @@
 import { type Body, parseCount } from "./form";
 import { parseDateInput } from "./lib/dates";
 import { parseRM } from "./lib/money";
-import { MAX_LINES, type ServiceFormValues } from "./service-form";
+import { lineRemoved, MAX_LINES, type ServiceFormValues } from "./service-form";
 
 // How often a receipt scan was right: the service form a scan opens carries what the scan filled in,
 // in the hidden `scan_prefill` field, and saving it as a new Service compares that with what's saved.
@@ -91,7 +91,7 @@ const filled = (l: ScannedLine) => (l.description ? 1 : 0) + (l.cost ? 1 : 0);
 function postedLine(body: Body, n: number): ScannedLine | null {
   const description = posted(body, `line.${n}.description`);
   const cost = posted(body, `line.${n}.cost`);
-  if (description === null || cost === null || body[`line.${n}.remove`] === "1") return null;
+  if (description === null || cost === null || lineRemoved(body, n)) return null;
   return { description, cost };
 }
 

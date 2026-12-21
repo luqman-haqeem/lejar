@@ -20,10 +20,16 @@ export type ServiceValues = Record<(typeof SERVICE_FIELDS)[number], string>;
 export type LineValues = Record<(typeof LINE_FIELDS)[number], string>;
 export type ServiceFormValues = { service: ServiceValues; lines: LineValues[] };
 
+/** A line ticked "Remove this line". The box posts "1", but any value counts. */
+const isRemoved = (remove: string) => remove !== "";
+
+/** Whether posted line `n` was ticked "Remove this line": the one rule both the form and scan accuracy use. */
+export const lineRemoved = (body: Body, n: number) => isRemoved(readFields(body, ["remove"], [], `line.${n}.`).remove);
+
 /** Lines ticked "Remove line" are dropped here, so they're never checked, saved or shown again. */
 export function readServiceForm(body: Body): ServiceFormValues {
   const lines = readRows(body, "line", [...LINE_FIELDS, "remove"], ["warranty_until"])
-    .filter((r) => r.remove === "")
+    .filter((r) => !isRemoved(r.remove))
     .map(({ remove: _, ...line }) => line);
   return { service: readFields(body, SERVICE_FIELDS, ["date"]), lines };
 }
