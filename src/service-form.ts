@@ -1,11 +1,11 @@
-import type { LineInput, ServiceItem, ServiceInput, ServiceWithLines } from "./db";
-import { type Body, type FormErrors, isBlankRow, type Parsed, parseCount, readFields, readRows, toField } from "./form";
-import { parseDateInput } from "./lib/dates";
-import { categoryNameProblem, isCategory, itemCategory, NEW_CATEGORY, suggestCategory } from "./lib/categories";
-import { formatPartSpec, positionsFor } from "./lib/parts";
+import { listItems, listOwnCategoryNames, type Reading, type ServiceItem, type ServiceWithLines, type Vehicle } from "./db";
+import { type Body, readFields, readRows, toField } from "./form";
+import { itemCategory, suggestCategory } from "./lib/categories";
+import { positionsFor } from "./lib/parts";
 import type { VehicleType } from "./lib/templates";
 import { suggestItem } from "./lib/matchItems";
-import { fmtRM, parseRM } from "./lib/money";
+import { fmtRM } from "./lib/money";
+import { hintReadings } from "./odometer";
 import type { ScanResult } from "./openrouter";
 
 // The service form posts the visit's fields by name, and its lines as "line.<n>.<field>".
@@ -19,8 +19,6 @@ export const MAX_LINES = 50;
 export type ServiceValues = Record<(typeof SERVICE_FIELDS)[number], string>;
 export type LineValues = Record<(typeof LINE_FIELDS)[number], string>;
 export type ServiceFormValues = { service: ServiceValues; lines: LineValues[] };
-
-const AMOUNT_HINT = "must be an amount like 85 or RM 1,234.50.";
 
 /** Lines ticked "Remove line" are dropped here, so they're never checked, saved or shown again. */
 export function readServiceForm(body: Body): ServiceFormValues {
@@ -111,91 +109,23 @@ export function serviceFormValuesOf(s: ServiceWithLines): ServiceFormValues {
  */
 export const kmUnconfirmed = (v: ServiceValues) => v.odometer_km === "" && v.no_km !== "1";
 
+/** What the service form shows besides its values: the vehicle's schedule, the Owner's own Categories and the readings for the km hint. */
+export type ServiceFormContext = { items: ServiceItem[]; ownCategories: string[]; readings: Reading[] };
+
 /**
- * Blank line rows are dropped. Callers 404 on item ids that aren't the vehicle's. A line tagged with a
- * schedule item but no description takes the item's
- * name. A blank total becomes the sum of the line costs. Any past date is fine; future ones aren't.
- * A line's category is a built-in one, one of `ownCategories`, or a new one named on the line; lines
- * naming the same new one (ignoring case) share it.
+ * Loads the service form's context. `editingId` leaves that Service's own reading out of the hint, as the
+ * odometer conflict check does.
  */
-export function parseServiceForm(
-  { service: v, lines: rows }: ServiceFormValues,
-  items: ServiceItem[],
-  today: string,
-  vehicleType: VehicleType,
-  ownCategories: readonly string[],
-): Parsed<Omit<ServiceInput, "receipt_key">> {
-  const errors: FormErrors = {};
-
-  const date = v.date === "" ? null : parseDateInput(v.date);
-  if (v.date === "") errors.date = "Enter the service date.";
-  else if (date === null) errors.date = "The service date isn't a valid date.";
-  else if (date > today) errors.date = "The service date can't be in the future.";
-
-  // A blank km is only saved once confirmed (kmUnconfirmed); a km that's there is checked as usual.
-  const km = parseCount(v.odometer_km, 0, 10_000_000);
-  if (km === undefined) errors.odometer_km = "The odometer reading must be a whole number of km.";
-
-  const lines: LineInput[] = [];
-  // New categories named so far, by lowercased name.
-  const newCategories = new Map<string, string>();
-  rows.forEach((r, n) => {
-    if (isBlankRow(r)) return;
-    const key = (f: string) => `line.${n}.${f}`;
-    const itemId = r.item === "" ? null : Number(r.item);
-    const item = items.find((i) => i.id === itemId);
-    const description = r.description || item?.name || "";
-    const label = description || `Line ${n + 1}`;
-    if (!description) errors[key("description")] = `${label}: describe the work or part.`;
-    const cost = r.cost === "" ? null : parseRM(r.cost);
-    if (r.cost !== "" && cost === null) errors[key("cost")] = `${label}: cost ${AMOUNT_HINT}`;
-    const warranty = r.warranty_until === "" ? null : parseDateInput(r.warranty_until);
-    if (r.warranty_until !== "" && warranty === null) errors[key("warranty_until")] = `${label}: warranty until isn't a valid date.`;
-    if (r.position !== "" && !positionsFor(vehicleType).includes(r.position)) {
-      errors[key("position")] = `${label}: choose a position from the list.`;
-    }
-    let category: string | null = null;
-    if (r.category === NEW_CATEGORY) {
-      const same = newCategories.get(r.new_category.toLowerCase());
-      const problem = same ? null : categoryNameProblem(r.new_category, ownCategories);
-      if (problem) errors[key("new_category")] = `${label}: ${problem}`;
-      else {
-        category = same ?? r.new_category;
-        newCategories.set(r.new_category.toLowerCase(), category);
-      }
-    } else if (isCategory(r.category) || ownCategories.includes(r.category)) {
-      category = r.category;
-    } else if (r.category !== "") {
-      errors[key("category")] = `${label}: choose a category from the list.`;
-    }
-    lines.push({
-      description,
-      cost_sen: cost,
-      service_item_id: item ? item.id : null,
-      part_brand: r.brand || null,
-      part_spec: formatPartSpec(r.spec) || null,
-      part_position: r.position || null,
-      warranty_until: warranty,
-      // A line resetting a reminder takes the item's category unless the owner chose one.
-      category: category ?? (item && itemCategory(item.name)) ?? null,
-    });
-  });
-  if (lines.length > MAX_LINES) errors.lines = `A service can have at most ${MAX_LINES} lines.`;
-
-  const total = v.total === "" ? lines.reduce((sum, l) => sum + (l.cost_sen ?? 0), 0) : parseRM(v.total);
-  if (total === null) errors.total = `Total ${AMOUNT_HINT}`;
-
-  if (Object.keys(errors).length > 0 || kmUnconfirmed(v)) return { ok: false, errors };
-  return {
-    ok: true,
-    value: {
-      date: date!,
-      odometer_km: km ?? null,
-      workshop: v.workshop,
-      total_sen: total!,
-      notes: v.notes,
-      lines,
-      new_categories: [...newCategories.values()],
-    },
-  };
+export async function serviceFormContext(
+  db: D1Database,
+  userId: number,
+  vehicle: Pick<Vehicle, "id">,
+  editingId: number | null = null,
+): Promise<ServiceFormContext> {
+  const [items, ownCategories, readings] = await Promise.all([
+    listItems(db, userId, vehicle.id),
+    listOwnCategoryNames(db, userId),
+    hintReadings(db, userId, vehicle.id, editingId),
+  ]);
+  return { items, ownCategories, readings };
 }

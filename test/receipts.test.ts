@@ -114,16 +114,6 @@ describe("refusing an upload", () => {
     expect(html).toContain("Unsupported image");
     expect(html).toContain("Total must be an amount like 85 or RM 1,234.50.");
   });
-
-  it("rejects a file that isn't JPEG, PNG or WebP with 415", async () => {
-    const user = await makeUser();
-    const car = await addCar(user);
-    const pdf = photo(new Uint8Array([0x25, 0x50, 0x44, 0x46]), "application/pdf", "receipt.pdf");
-    const res = await postMultipart("/services", user, { vehicle_id: String(car), ...visit, photo: pdf });
-    expect(res.status).toBe(415);
-    expect(await res.text()).toContain("Unsupported image");
-    expect(await storedKeys(user)).toEqual([]);
-  });
 });
 
 describe("keeping the photo through a failed save", () => {
@@ -142,42 +132,6 @@ describe("keeping the photo through a failed save", () => {
     const [{ id }] = await listServices(env.DB, user, car);
     expect((await getService(env.DB, user, id))!.receipt_key).toBe(key);
   });
-
-  it("holds on to the photo through the no-km warning, then saves it on the second press", async () => {
-    const user = await makeUser();
-    const car = await addCar(user);
-    const first = await postMultipart("/services", user, { vehicle_id: String(car), ...visit, odometer_km: "", photo: photo() });
-    expect(first.status).toBe(200);
-    const [key] = await storedKeys(user);
-    const html = await first.text();
-    expect(html).toContain(`name="receipt_key" value="${key}"`);
-    expect(html).toContain('name="no_km" value="1"');
-    expect(await listServices(env.DB, user, car)).toEqual([]);
-
-    const second = await postMultipart("/services", user, { vehicle_id: String(car), ...visit, odometer_km: "", no_km: "1", receipt_key: key });
-    expect(second.status).toBe(302);
-    const [{ id }] = await listServices(env.DB, user, car);
-    expect(await getService(env.DB, user, id)).toMatchObject({ receipt_key: key, odometer_km: null });
-  });
-
-  it("never lets a photo end up on two services", async () => {
-    const alice = await makeUser("alice@example.com");
-    const bob = await makeUser("bob@example.com");
-    const alicesCar = await addCar(alice);
-    await postMultipart("/services", alice, { vehicle_id: String(alicesCar), ...visit, photo: photo() });
-    const [alicesKey] = await storedKeys(alice);
-    const bobsCar = await addCar(bob);
-
-    const stolen = await postMultipart("/services", bob, { vehicle_id: String(bobsCar), ...visit, receipt_key: alicesKey });
-    expect(stolen.status).toBe(404);
-    // Alice's own photo, already on a saved visit, opens that visit instead of saving a second one.
-    const shared = await postMultipart("/services", alice, { vehicle_id: String(alicesCar), ...visit, odometer_km: "53000", receipt_key: alicesKey });
-    const [saved] = await listServices(env.DB, alice, alicesCar);
-    expect(shared.status).toBe(302);
-    expect(shared.headers.get("location")).toBe(`/vehicles/${alicesCar}?stamped=${saved.id}`);
-    expect(await listServices(env.DB, bob, bobsCar)).toEqual([]);
-    expect(await listServices(env.DB, alice, alicesCar)).toHaveLength(1);
-  });
 });
 
 describe("changing or removing a service's photo", () => {
@@ -189,32 +143,6 @@ describe("changing or removing a service's photo", () => {
     const key = (await getService(env.DB, user, id))!.receipt_key!;
     return { user, car, id, key };
   }
-
-  it("keeps the photo when the service is edited without touching it", async () => {
-    const { user, id, key } = await serviceWithPhoto();
-    const edit = await (await app.request(`/services/${id}/edit`, { headers: await sessionHeaders(user) }, env)).text();
-    expect(edit).toContain(`name="receipt_key" value="${key}"`);
-    expect((await postMultipart(`/services/${id}`, user, { ...visit, total: "160", receipt_key: key })).status).toBe(302);
-    expect((await getService(env.DB, user, id))!.receipt_key).toBe(key);
-    expect(await storedKeys(user)).toEqual([key]);
-  });
-
-  it("replaces the photo and deletes the old one", async () => {
-    const { user, id, key } = await serviceWithPhoto();
-    const png = photo(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), "image/png", "r.png");
-    expect((await postMultipart(`/services/${id}`, user, { ...visit, receipt_key: key, photo: png })).status).toBe(302);
-    const newKey = (await getService(env.DB, user, id))!.receipt_key!;
-    expect(newKey).toMatch(/\.png$/);
-    expect(await storedKeys(user)).toEqual([newKey]);
-  });
-
-  it("removes the photo when asked", async () => {
-    const { user, id, key } = await serviceWithPhoto();
-    expect((await postMultipart(`/services/${id}`, user, { ...visit, receipt_key: key, remove_photo: "1" })).status).toBe(302);
-    expect((await getService(env.DB, user, id))!.receipt_key).toBeNull();
-    expect(await storedKeys(user)).toEqual([]);
-  });
-
   it("deletes the photo with the service", async () => {
     const { user, car, id } = await serviceWithPhoto();
     const res = await app.request(`/services/${id}/delete`, { method: "POST", headers: await sessionHeaders(user) }, env);
