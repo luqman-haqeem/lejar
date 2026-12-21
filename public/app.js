@@ -84,9 +84,57 @@ for (const note of document.querySelectorAll("[data-file-name]")) {
   });
 }
 
+// The chosen photo, as it will be sent, shown under its capture target. Tapping it opens it full size.
+function showPreview(input) {
+  const capture = input.closest(".capture");
+  if (!capture) return;
+  const old = capture.nextElementSibling;
+  if (old?.matches(".photo-preview")) {
+    URL.revokeObjectURL(old.querySelector("img").src);
+    old.remove();
+  }
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "photo-open photo-preview";
+  button.dataset.photoOpen = "";
+  const img = document.createElement("img");
+  img.className = "receipt-img";
+  img.alt = "Chosen photo, open full size";
+  img.onerror = () => button.remove(); // a format this browser can't show
+  img.src = URL.createObjectURL(file);
+  button.append(img);
+  capture.after(button);
+}
+
+// Photos on a form open over the page, so nothing typed or chosen is lost.
+document.addEventListener("click", (e) => {
+  const opener = e.target instanceof Element && e.target.closest("[data-photo-open]");
+  const photo = opener && opener.querySelector("img");
+  if (!photo || !window.HTMLDialogElement) return;
+  e.preventDefault();
+  const dialog = document.createElement("dialog");
+  dialog.className = "photo-dialog";
+  dialog.setAttribute("aria-label", "Photo");
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "secondary";
+  close.textContent = "Close";
+  const img = document.createElement("img");
+  img.src = photo.src;
+  img.alt = "Photo, full size";
+  dialog.append(close, img);
+  dialog.addEventListener("click", () => dialog.close()); // the button, the photo or the backdrop
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+});
+
 for (const input of document.querySelectorAll("input[type=file][data-compress]")) {
   input.addEventListener("change", async () => {
     const file = input.files && input.files[0];
+    if (!file) showPreview(input); // cleared: take the old preview away
     if (!file || !file.type.startsWith("image/")) return;
     const buttons = input.form ? [...input.form.querySelectorAll("button[type=submit]")] : [];
     const label = input.parentElement?.querySelector("[data-file-name]") ?? input.closest("label")?.querySelector("span");
@@ -103,6 +151,7 @@ for (const input of document.querySelectorAll("input[type=file][data-compress]")
       // Keep the original; the server rejects it if it's too large.
     } finally {
       buttons.forEach((b) => (b.disabled = false));
+      showPreview(input);
       // A capture target names the photo that will actually be sent; a plain label goes back to what it said.
       if (label) label.textContent = named ? `Chosen: ${input.files[0]?.name ?? file.name}` : original;
     }

@@ -199,7 +199,10 @@ function ReceiptPhoto({ receiptKey, errors }: { receiptKey: string | null; error
       <input type="hidden" name="receipt_key" value={receiptKey ?? ""} />
       {receiptKey && (
         <>
-          <img class="receipt-img" src={receiptUrl(receiptKey)} alt="Receipt photo" />
+          {/* public/app.js opens it over the form; without that, a new tab keeps what's been typed. */}
+          <a class="photo-open" href={receiptUrl(receiptKey)} target="_blank" rel="noopener" data-photo-open>
+            <img class="receipt-img" src={receiptUrl(receiptKey)} alt="Receipt photo, open full size" />
+          </a>
           <label class="remove">
             <input type="checkbox" name="remove_photo" value="1" /> Remove this photo
           </label>

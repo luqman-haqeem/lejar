@@ -30,7 +30,7 @@ describe("asking the model to read a receipt", () => {
     expect(body.models).toEqual(["maker/main-model", "maker/backup-model"]);
     expect(body.response_format.type).toBe("json_schema");
     const schema = body.response_format.json_schema.schema;
-    expect(Object.keys(schema.properties).sort()).toEqual(["date", "lines", "odometer_km", "total", "workshop"]);
+    expect(Object.keys(schema.properties).sort()).toEqual(["date", "lines", "odometer_km", "total", "vehicle_receipt", "workshop"]);
     // Plain types only: no ["string", "null"] unions, which not every provider's strict mode accepts.
     expect(JSON.stringify(schema)).not.toMatch(/"type":\[/);
     expect(body.provider).toEqual({ require_parameters: true, zdr: true, data_collection: "deny" });

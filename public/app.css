@@ -543,6 +543,15 @@ button.row-link { width: 100%; background: none; border: 0; border-radius: 0; fo
 .capture input:focus-visible + .capture-face { outline: 3px solid var(--violet); outline-offset: 2px; }
 .capture input:active + .capture-face { background: var(--violet-tint); }
 .capture.invalid .capture-face { border-color: var(--danger); border-style: solid; }
+/* A photo on a form: tap it to see it full size over the page. */
+.photo-open { display: block; width: fit-content; max-width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.photo-open:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+.photo-preview { margin: 0 0 1rem; }
+.photo-preview .receipt-img { margin: 0; max-height: 18rem; } /* leaves the submit button in view on a phone */
+.photo-dialog { width: min(100vw - 1rem, 60rem); max-width: none; max-height: calc(100dvh - 1rem); padding: 0.75rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--page); color: var(--ink); }
+.photo-dialog::backdrop { background: rgb(0 0 0 / 0.7); }
+.photo-dialog img { display: block; max-width: 100%; margin: 0.75rem auto 0; cursor: zoom-out; }
+.photo-dialog .secondary { position: sticky; top: 0; display: flex; margin-left: auto; }
 
 /* Phones: each booklet runs edge to edge, so a vehicle reads as a cover and its pages, not a card. */
 @media (max-width: 30rem) {

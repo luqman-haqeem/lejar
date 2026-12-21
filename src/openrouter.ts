@@ -13,6 +13,8 @@ export type ScanResult = {
   workshop: string | null;
   total_sen: number | null;
   lines: ScannedLine[];
+  /** Set only when the model says the photo clearly isn't a receipt for vehicle work or parts. */
+  not_vehicle?: true;
 };
 
 /** Part details read off a line; set only when at least one was read. */
@@ -83,6 +85,7 @@ export function parseScanResponse(raw: string, today: string): ScanResult | null
       const part = scannedPart(l, date);
       return [part ? { description, cost_sen: sen(l.cost), part } : { description, cost_sen: sen(l.cost) }];
     }),
+    ...(text(data.vehicle_receipt)?.toLowerCase() === "no" ? { not_vehicle: true as const } : {}),
   };
 }
 
@@ -104,7 +107,7 @@ const str = (description: string) => ({ type: "string", description });
 const RECEIPT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["date", "odometer_km", "workshop", "total", "lines"],
+  required: ["date", "odometer_km", "workshop", "total", "lines", "vehicle_receipt"],
   properties: {
     date: str("Date on the receipt as YYYY-MM-DD, or \"\" if unreadable"),
     odometer_km: str("Odometer / mileage reading in km as digits, or \"\""),
@@ -129,14 +132,24 @@ const RECEIPT_SCHEMA = {
         },
       },
     },
+    // Last, so the model answers after reading the lines.
+    vehicle_receipt: {
+      type: "string",
+      enum: ["yes", "no"],
+      description: "\"no\" only if this clearly isn't a receipt for vehicle servicing, repair, parts or accessories; \"yes\" if unsure",
+    },
   },
 } as const;
 
-const PROMPT = `This is a photo of a vehicle workshop receipt or invoice from Malaysia, possibly in English or Malay.
+const PROMPT = `This should be a photo of a vehicle workshop receipt or invoice from Malaysia, possibly in English or Malay.
 Read it and return the receipt's date, the odometer (mileage) reading in km if written, the workshop name,
 the grand total in RM, and each line item with its amount in RM. For a part, also give its brand, size or spec,
 position and warranty when written. Dates on Malaysian receipts are usually
-day/month/year; return them as YYYY-MM-DD. Use "" for anything you can't read with confidence: don't guess.`;
+day/month/year; return them as YYYY-MM-DD. Use "" for anything you can't read with confidence: don't guess.
+People sometimes send the wrong photo. Answer vehicle_receipt "no" when it's clearly something else, such as a restaurant or
+grocery receipt, fuel, parking or toll, or not a receipt at all. Answer "yes" for any vehicle servicing, repair, parts,
+tyres, battery or accessories, including parts bought from a general or online shop, and whenever you aren't sure,
+for example because the photo is blurry.`;
 
 /** `model` is one OpenRouter model, or several separated by commas: the first is used, the rest are tried in order if it fails. */
 export type ScanConfig = { apiKey: string; model: string };
