@@ -2,7 +2,6 @@ import { track } from "./analytics";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { AppEnv } from "./app-types";
-import { vehicleDue } from "./dashboard";
 import { notFound } from "./http";
 import {
   addReading,
@@ -27,6 +26,7 @@ import {
 import { type Body, type FormErrors, parseCount, readFields } from "./form";
 import { CATEGORIES } from "./lib/categories";
 import { parseDateInput } from "./lib/dates";
+import { dueSnapshot } from "./lib/due";
 import { oilChoiceDate, oilItems } from "./lib/last-oil";
 import { tyreCard } from "./lib/tyres";
 import { baselineKmProblem, checkOdometer } from "./odometer";
@@ -78,7 +78,7 @@ async function history(c: Context<AppEnv>, vehicle: Vehicle, opts: PageOptions =
     // The Tyres card reads the same lines as the Tyres filter: no need to read them twice.
     used.includes("Tyres") && chosen !== "Tyres" ? listCategoryLines(c.env.DB, userId, vehicle.id, "Tyres") : [],
   ]);
-  const due = vehicleDue({ vehicle, items, lastDone, readings }, today);
+  const due = dueSnapshot({ vehicle, items, lastDone, readings }, today);
   const tyres = tyreCard(vehicle.type, chosen === "Tyres" ? categoryLines : tyreLines, due.estKm, today);
   const manualReadings = readings.filter((r) => r.source === "manual").reverse();
   const oilId = oilItems(items)[0]?.id;
@@ -177,7 +177,7 @@ export function vehicleRoutes() {
     const data = await vehicleDueData(c.env.DB, userId, vehicle.id);
     const targets = oilItems(data.items);
     // Once started (say, answered in another tab), the question is gone: never overwrite what's set.
-    const started = vehicleDue({ vehicle, ...data }, c.get("today")).started;
+    const started = dueSnapshot({ vehicle, ...data }, c.get("today")).started;
     if (started || targets.length === 0 || (date === null && km === null))
       return c.redirect(`/vehicles/${vehicle.id}`, 302);
     const problem = km !== null && baselineKmProblem(data.readings, km);

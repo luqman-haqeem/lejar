@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { getService, lastDoneByItem, listReadings, listServices } from "../src/db";
+import { getService, listReadings, listServices, vehicleDueData } from "../src/db";
 import { createApp } from "../src/index";
 import { itemsOf, makeUser, postForm, sessionHeaders } from "./helpers";
 
@@ -430,11 +430,11 @@ describe("when each schedule item was last done", () => {
     await oilChange("2025-12-01", "40000", engineOil.id); // backlog entered later
     await oilChange("2026-09-01", "55000", engineOil.id);
 
-    const last = await lastDoneByItem(env.DB, user, car);
+    const last = (await vehicleDueData(env.DB, user, car)).lastDone;
     expect(last.get(engineOil.id)).toEqual({ date: "2026-09-01", km: 55000 });
     expect(last.get(oilFilter.id)).toEqual({ date: "2026-06-01", km: 50000 });
     expect(last.size).toBe(2);
-    expect((await lastDoneByItem(env.DB, await makeUser(), car)).size).toBe(0);
+    expect((await vehicleDueData(env.DB, await makeUser(), car)).lastDone.size).toBe(0);
   });
 });
 
@@ -583,7 +583,7 @@ describe("removing a service line", () => {
     const service = await getService(env.DB, user, id);
     expect(service!.lines.map((l) => l.description)).toEqual(["Engine oil", "Labour"]);
     expect(service!.total_sen).toBe(17000);
-    expect((await lastDoneByItem(env.DB, user, car)).size).toBe(0);
+    expect((await vehicleDueData(env.DB, user, car)).lastDone.size).toBe(0);
   });
 
   it("saves even when the ticked line has a bad cost or only a warranty date", async () => {
@@ -670,7 +670,7 @@ describe("removing a service line", () => {
     const service = await getService(env.DB, user, latest.id);
     expect(service!.lines.map((l) => l.description)).toEqual(["Labour"]);
     expect(service!.total_sen).toBe(5000);
-    expect((await lastDoneByItem(env.DB, user, car)).get(engineOil.id)).toEqual({ date: "2026-01-10", km: 48000 });
+    expect((await vehicleDueData(env.DB, user, car)).lastDone.get(engineOil.id)).toEqual({ date: "2026-01-10", km: 48000 });
   });
 
   it("deletes a saved line on edit, and its reminder is not done at all if no other service has it", async () => {
@@ -682,7 +682,7 @@ describe("removing a service line", () => {
     const [{ id }] = await listServices(env.DB, user, car);
     const res = await post(`/services/${id}`, user, { date: "2026-03-14", odometer_km: "52000", total: "", ...lines, "line.0.remove": "1" });
     expect(res.status).toBe(302);
-    expect((await lastDoneByItem(env.DB, user, car)).has(engineOil.id)).toBe(false);
+    expect((await vehicleDueData(env.DB, user, car)).lastDone.has(engineOil.id)).toBe(false);
   });
 
   it("offers Remove this line on each filled line and new rows, but not the empty last row", async () => {
