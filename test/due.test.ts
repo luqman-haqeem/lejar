@@ -7,63 +7,63 @@ const brakeFluid = { id: 2, name: "Brake fluid", interval_km: null, interval_mon
 
 describe("when a schedule item is due", () => {
   it("is due soon when the km runs out before the date", () => {
-    const due = itemDue(oil, { date: "2026-06-01", km: 50000 }, 59500, "car", TODAY);
+    const due = itemDue(oil, { date: "2026-06-01", km: 50000 }, 59500, "car", TODAY, []);
     expect(due).toMatchObject({ dueKm: 60000, kmLeft: 500, dueDate: "2026-12-01", daysLeft: 44, status: "soon" });
   });
 
   it("is overdue when the date passes before the km", () => {
-    const due = itemDue(oil, { date: "2026-04-01", km: 50000 }, 52000, "car", TODAY);
+    const due = itemDue(oil, { date: "2026-04-01", km: 50000 }, 52000, "car", TODAY, []);
     expect(due).toMatchObject({ dueDate: "2026-10-01", daysLeft: -17, kmLeft: 8000, status: "overdue" });
   });
 
   it("is overdue on reaching the due km exactly", () => {
-    expect(itemDue(oil, { date: "2026-09-01", km: 50000 }, 60000, "car", TODAY).status).toBe("overdue");
+    expect(itemDue(oil, { date: "2026-09-01", km: 50000 }, 60000, "car", TODAY, []).status).toBe("overdue");
   });
 
   it("is due on the due date itself but not yet overdue", () => {
-    const due = itemDue(oil, { date: "2026-04-18", km: 50000 }, 51000, "car", TODAY);
+    const due = itemDue(oil, { date: "2026-04-18", km: 50000 }, 51000, "car", TODAY, []);
     expect(due).toMatchObject({ daysLeft: 0, status: "soon" });
   });
 
   it("is due soon within 14 days, and OK at 15", () => {
-    expect(itemDue(oil, { date: "2026-04-30", km: 50000 }, 51000, "car", TODAY)).toMatchObject({ daysLeft: 12, status: "soon" });
-    expect(itemDue(oil, { date: "2026-05-01", km: 50000 }, 51000, "car", TODAY)).toMatchObject({ daysLeft: 14, status: "soon" });
-    expect(itemDue(oil, { date: "2026-05-02", km: 50000 }, 51000, "car", TODAY)).toMatchObject({ daysLeft: 15, status: "ok" });
+    expect(itemDue(oil, { date: "2026-04-30", km: 50000 }, 51000, "car", TODAY, [])).toMatchObject({ daysLeft: 12, status: "soon" });
+    expect(itemDue(oil, { date: "2026-05-01", km: 50000 }, 51000, "car", TODAY, [])).toMatchObject({ daysLeft: 14, status: "soon" });
+    expect(itemDue(oil, { date: "2026-05-02", km: 50000 }, 51000, "car", TODAY, [])).toMatchObject({ daysLeft: 15, status: "ok" });
   });
 
   it("uses a 1,000 km warning for cars and 300 km for motorbikes", () => {
     const last = { date: "2026-09-01", km: 50000 };
-    expect(itemDue(oil, last, 59000, "car", TODAY).status).toBe("soon");
-    expect(itemDue(oil, last, 58999, "car", TODAY).status).toBe("ok");
-    expect(itemDue(oil, last, 59600, "motorbike", TODAY)).toMatchObject({ kmLeft: 400, status: "ok" });
-    expect(itemDue(oil, last, 59700, "motorbike", TODAY)).toMatchObject({ kmLeft: 300, status: "soon" });
+    expect(itemDue(oil, last, 59000, "car", TODAY, []).status).toBe("soon");
+    expect(itemDue(oil, last, 58999, "car", TODAY, []).status).toBe("ok");
+    expect(itemDue(oil, last, 59600, "motorbike", TODAY, [])).toMatchObject({ kmLeft: 400, status: "ok" });
+    expect(itemDue(oil, last, 59700, "motorbike", TODAY, [])).toMatchObject({ kmLeft: 300, status: "soon" });
   });
 
   it("goes by date alone for an item with no km interval", () => {
-    const due = itemDue(brakeFluid, { date: "2025-01-10", km: 30000 }, 60000, "car", TODAY);
+    const due = itemDue(brakeFluid, { date: "2025-01-10", km: 30000 }, 60000, "car", TODAY, []);
     expect(due).toMatchObject({ dueKm: null, kmLeft: null, dueDate: "2027-01-10", status: "ok" });
   });
 
   it("clamps a month-end due date", () => {
-    expect(itemDue(oil, { date: "2026-08-31", km: 50000 }, 51000, "car", TODAY).dueDate).toBe("2027-02-28");
+    expect(itemDue(oil, { date: "2026-08-31", km: 50000 }, 51000, "car", TODAY, []).dueDate).toBe("2027-02-28");
   });
 });
 
 describe("where 'last done' comes from", () => {
   it("falls back to the baseline when the item has never been logged", () => {
     const item = { ...oil, baseline_date: "2025-11-01", baseline_km: null };
-    const due = itemDue(item, null, 70000, "car", TODAY);
+    const due = itemDue(item, null, 70000, "car", TODAY, []);
     expect(due).toMatchObject({ lastDate: "2025-11-01", lastKm: null, dueDate: "2026-05-01", dueKm: null, status: "overdue" });
   });
 
   it("uses a km-only baseline for km-based due status", () => {
     const item = { ...oil, baseline_km: 50000 };
-    expect(itemDue(item, null, 59500, "car", TODAY)).toMatchObject({ dueKm: 60000, kmLeft: 500, dueDate: null, status: "soon" });
+    expect(itemDue(item, null, 59500, "car", TODAY, [])).toMatchObject({ dueKm: 60000, kmLeft: 500, dueDate: null, status: "soon" });
   });
 
   it("prefers a logged service over the baseline", () => {
     const item = { ...oil, baseline_date: "2024-01-01", baseline_km: 20000 };
-    expect(itemDue(item, { date: "2026-09-01", km: 55000 }, 56000, "car", TODAY)).toMatchObject({
+    expect(itemDue(item, { date: "2026-09-01", km: 55000 }, 56000, "car", TODAY, [])).toMatchObject({
       lastDate: "2026-09-01",
       dueKm: 65000,
       status: "ok",
@@ -71,7 +71,7 @@ describe("where 'last done' comes from", () => {
   });
 
   it("is unknown with neither a logged service nor a baseline", () => {
-    expect(itemDue(oil, null, 50000, "car", TODAY)).toMatchObject({
+    expect(itemDue(oil, null, 50000, "car", TODAY, [])).toMatchObject({
       status: "unknown",
       dueDate: null,
       dueKm: null,
@@ -81,7 +81,7 @@ describe("where 'last done' comes from", () => {
 
   it("is unknown when only km is known but there's no current km estimate", () => {
     const item = { ...oil, interval_months: null, baseline_km: 50000 };
-    expect(itemDue(item, null, null, "car", TODAY)).toMatchObject({
+    expect(itemDue(item, null, null, "car", TODAY, [])).toMatchObject({
       dueKm: 60000,
       kmLeft: null,
       status: "unknown",
@@ -91,8 +91,8 @@ describe("where 'last done' comes from", () => {
 
   it("is unknown when the baseline doesn't match the interval", () => {
     const kmOnly = { ...oil, interval_months: null, baseline_date: "2026-06-01" };
-    expect(itemDue(kmOnly, null, 55000, "car", TODAY)).toMatchObject({ status: "unknown", needs: "last_done" });
-    expect(itemDue(oil, { date: "2026-09-01", km: 55000 }, 56000, "car", TODAY).needs).toBeNull();
+    expect(itemDue(kmOnly, null, 55000, "car", TODAY, [])).toMatchObject({ status: "unknown", needs: "last_done" });
+    expect(itemDue(oil, { date: "2026-09-01", km: 55000 }, 56000, "car", TODAY, []).needs).toBeNull();
   });
 });
 

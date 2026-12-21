@@ -1,5 +1,6 @@
 // What's due, and when. Pure functions with no I/O; "today" is always passed in as an ISO date.
 
+import type { DueData, Vehicle } from "../db";
 import { addMonths, daysBetween } from "./dates";
 import type { VehicleType } from "./templates";
 
@@ -89,7 +90,7 @@ export function itemDue(
   estKm: number | null,
   vehicleType: VehicleType,
   today: string,
-  readings: KmReading[] = [],
+  readings: KmReading[],
 ): ItemDue {
   const lastDate = lastDone ? lastDone.date : item.baseline_date;
   const lastKm = lastDone ? (lastDone.km ?? kmOnDate(readings, lastDone.date)) : item.baseline_km;
@@ -144,4 +145,47 @@ export function sortByUrgency(items: ItemDue[]): ItemDue[] {
   return [...items].sort(
     (a, b) => RANK[a.status] - RANK[b.status] || nullsLast(a.daysLeft, b.daysLeft) || nullsLast(a.kmLeft, b.kmLeft),
   );
+}
+
+/** A Renewal's Last call: this many days before it lapses. */
+export const LAST_CALL_DAYS = 3;
+
+/** A Renewal's status, and whether it has reached its Last call (due soon, with 3 days or fewer left). */
+export type RenewalDue = ExpiryStatus & { lastCall: boolean };
+
+/** Everything due on one vehicle as of a day: what the Dashboard, the vehicle's history and Reminders all read. */
+export type DueSnapshot = {
+  vehicle: Vehicle;
+  estKm: number | null;
+  /** False until a visit is logged or a last-done baseline is set: every item is still unknown. */
+  started: boolean;
+  odometer: OdometerState;
+  /** The latest Odometer reading's date, or null with none. */
+  lastReadingDate: string | null;
+  /** Most urgent first. */
+  items: ItemDue[];
+  roadtax: RenewalDue;
+  insurance: RenewalDue;
+};
+
+const renewalDue = (expiry: string | null, today: string): RenewalDue => {
+  const s = expiryStatus(expiry, today);
+  return { ...s, lastCall: s.status === "soon" && s.daysLeft <= LAST_CALL_DAYS };
+};
+
+/** The vehicle's Due snapshot from its schedule, last-done points and Odometer readings. */
+export function dueSnapshot({ vehicle, items, lastDone, readings }: DueData, today: string): DueSnapshot {
+  const estKm = estimateKm(readings, today);
+  const due = items.map((i) => itemDue(i, lastDone.get(i.id) ?? null, estKm, vehicle.type, today, readings));
+  return {
+    vehicle,
+    estKm,
+    // Started once anything sets a schedule clock: a logged visit (it records a reading) or a baseline.
+    started: readings.some((r) => r.source === "service") || due.some((i) => i.lastDate !== null || i.lastKm !== null),
+    odometer: odometerState(readings, today),
+    lastReadingDate: readings.reduce<string | null>((max, r) => (max === null || r.date > max ? r.date : max), null),
+    items: sortByUrgency(due),
+    roadtax: renewalDue(vehicle.roadtax_expiry, today),
+    insurance: renewalDue(vehicle.insurance_expiry, today),
+  };
 }

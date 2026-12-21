@@ -593,16 +593,6 @@ export async function vehicleDueData(
   };
 }
 
-/** Per schedule item, the date and odometer (null if it has none) of the latest service with a line linked to it. */
-export async function lastDoneByItem(
-  db: D1Database,
-  userId: number,
-  vehicleId: number,
-): Promise<Map<number, LastDone>> {
-  const { results } = await lastDoneQuery(db, { userId, vehicleId }).all<LastDoneRow>();
-  return toLastDone(results);
-}
-
 type LastDoneRow = { vehicle_id: number; item_id: number; date: string; km: number | null };
 
 function lastDoneQuery(db: D1Database, scope: Scope) {
@@ -621,7 +611,8 @@ function lastDoneQuery(db: D1Database, scope: Scope) {
 // (SQLite sorts NULL first) wins over one without.
 const toLastDone = (rows: LastDoneRow[]) => new Map(rows.map((r) => [r.item_id, { date: r.date, km: r.km }]));
 
-export type DashboardVehicle = {
+/** One vehicle's schedule, last-done points and Odometer readings: what its Due snapshot is worked out from. */
+export type DueData = {
   vehicle: Vehicle;
   items: ServiceItem[];
   lastDone: Map<number, LastDone>;
@@ -632,7 +623,7 @@ export type DashboardVehicle = {
 export async function dashboardData(
   db: D1Database,
   userId: number,
-): Promise<{ vehicles: DashboardVehicle[]; archivedCount: number }> {
+): Promise<{ vehicles: DueData[]; archivedCount: number }> {
   const active = { userId, active: true } as const;
   const [vehicles, archived, items, lastDone, readings] = await db.batch<unknown>([
     db.prepare("SELECT * FROM vehicles WHERE user_id = ? AND archived = 0 ORDER BY name COLLATE NOCASE, id").bind(userId),

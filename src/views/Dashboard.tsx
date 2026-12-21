@@ -1,23 +1,11 @@
 import type { Vehicle } from "../db";
 import { fmtDate } from "../lib/dates";
-import { type ExpiryStatus, type ItemDue, type OdometerState, STALE_ODOMETER_DAYS } from "../lib/due";
+import { type DueSnapshot, type ExpiryStatus, type ItemDue, type OdometerState, STALE_ODOMETER_DAYS } from "../lib/due";
 import { fmtKm } from "../lib/km";
 import { vehicleSummary } from "../lib/templates";
 import { GaugeIcon, ScanIcon, StatusIcon } from "./icons";
 import { Layout } from "./Layout";
 import { vehiclePhotoUrl } from "../receipts";
-
-export type VehicleDue = {
-  vehicle: Vehicle;
-  estKm: number | null;
-  /** False until a visit is logged or a last-done baseline is set: every item is still unknown. */
-  started: boolean;
-  odometer: OdometerState;
-  /** Most urgent first. */
-  items: ItemDue[];
-  roadtax: ExpiryStatus;
-  insurance: ExpiryStatus;
-};
 
 /** How many schedule items each card shows. */
 const TOP_ITEMS = 3;
@@ -123,7 +111,7 @@ const ODOMETER_PROMPT: Record<OdometerState, string | null> = {
  * A vehicle's ruled schedule: items most urgent first (optionally only the top few), then road tax and
  * insurance, then an odometer prompt when the km estimate needs a fresh reading.
  */
-export function ScheduleList({ due, limit }: { due: VehicleDue; limit?: number }) {
+export function ScheduleList({ due, limit }: { due: DueSnapshot; limit?: number }) {
   const v = due.vehicle;
   // On a dashboard card, a book not yet started is one row pointing at the step that fills it in,
   // instead of a column of "Set last done". The vehicle page still lists every item.
@@ -190,7 +178,7 @@ export function Cover({ vehicle, estKm, href }: { vehicle: Vehicle; estKm?: numb
   );
 }
 
-function VehicleCard({ due }: { due: VehicleDue }) {
+function VehicleCard({ due }: { due: DueSnapshot }) {
   const v = due.vehicle;
   return (
     <article class="book" id={`vehicle-${v.id}`} aria-label={v.name}>
@@ -203,7 +191,7 @@ function VehicleCard({ due }: { due: VehicleDue }) {
   );
 }
 
-export function Dashboard({ vehicles, archivedCount }: { vehicles: VehicleDue[]; archivedCount: number }) {
+export function Dashboard({ vehicles, archivedCount }: { vehicles: DueSnapshot[]; archivedCount: number }) {
   if (vehicles.length === 0) {
     return (
       <Layout title="Dashboard" signedIn tab="home">

@@ -7,7 +7,8 @@ import { fmtOptionalRM, fmtRM } from "../lib/money";
 import { hasPartDetails, partSummary } from "../lib/parts";
 import type { TyreCard } from "../lib/tyres";
 import { ErrorSummary, Field } from "./fields";
-import { Cover, ScheduleList, type VehicleDue } from "./Dashboard";
+import { Cover, ScheduleList } from "./Dashboard";
+import type { DueSnapshot } from "../lib/due";
 import { BackIcon } from "./icons";
 import { Layout } from "./Layout";
 import { Folded, OilSavedNotice, type OilValues, StartBlock } from "./StartBlock";
@@ -33,7 +34,7 @@ export function VehicleHistory({
 }: {
   vehicle: Vehicle;
   /** What's due on this vehicle, for its full schedule. */
-  due: VehicleDue;
+  due: DueSnapshot;
   services: Service[];
   totals: YearTotal[];
   /** Newest first. */

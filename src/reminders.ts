@@ -1,19 +1,10 @@
 // What a Reminder tells. Each Schedule item and Renewal keeps a mark: its Due point and the most urgent Due status
 // the owner has already seen or been told for it. A run tells only a status more urgent than the mark.
 
-import { dashboardData, type DashboardVehicle } from "./db";
+import { dashboardData, type DueData } from "./db";
 import { todayKL } from "./lib/dates";
-import {
-  estimateKm,
-  expiryStatus,
-  type ItemDue,
-  itemDue,
-  type KmReading,
-  odometerStale,
-  SOON_KM,
-} from "./lib/due";
+import { type DueSnapshot, dueSnapshot, type ItemDue, SOON_KM } from "./lib/due";
 import { fmtKm } from "./lib/km";
-import type { VehicleType } from "./lib/templates";
 
 /** A status a Reminder can tell. Last call is for Renewals only. */
 export type ToldStatus = "soon" | "last_call" | "overdue";
@@ -30,8 +21,6 @@ export type ToldLine = {
 /** One day's Reminder, as a push notification: opens `url` when tapped. */
 export type Reminder = { title: string; body: string; url: string };
 
-/** A Renewal's Last call: this many days before it lapses. */
-export const LAST_CALL_DAYS = 3;
 
 const LEVEL = { ok: 0, soon: 1, last_call: 2, overdue: 3 } as const;
 type Level = (typeof LEVEL)[keyof typeof LEVEL];
@@ -50,23 +39,22 @@ const shortDate = (iso: string) => SHORT_DATE.format(new Date(`${iso}T00:00:00Z`
  * "Engine oil overdue", "Drive chain due soon, about 200 km left". When the km estimate put it there and the
  * latest reading is stale, names that reading: "(from your 12 Oct reading)".
  */
-function itemText(name: string, due: ItemDue, type: VehicleType, readings: KmReading[], today: string): string {
+function itemText(due: ItemDue, snapshot: DueSnapshot): string {
   const overdue = due.status === "overdue";
-  const byKm = due.kmLeft !== null && due.kmLeft <= (overdue ? 0 : SOON_KM[type]);
-  let text = overdue ? `${name} overdue` : `${name} due soon`;
+  const byKm = due.kmLeft !== null && due.kmLeft <= (overdue ? 0 : SOON_KM[snapshot.vehicle.type]);
+  let text = overdue ? `${due.name} overdue` : `${due.name} due soon`;
   if (byKm && !overdue) text += `, about ${fmtKm(due.kmLeft!)} left`;
-  if (byKm && odometerStale(readings, today)) {
-    const latest = readings.reduce((max, r) => (r.date > max ? r.date : max), readings[0].date);
-    text += ` (from your ${shortDate(latest)} reading)`;
-  }
+  if (byKm && snapshot.odometer === "stale") text += ` (from your ${shortDate(snapshot.lastReadingDate!)} reading)`;
   return text;
 }
 
-function subjectsOf({ vehicle, items, lastDone, readings }: DashboardVehicle, today: string): Subject[] {
+function subjectsOf(data: DueData, today: string): Subject[] {
+  const snapshot = dueSnapshot(data, today);
+  const dueById = new Map(snapshot.items.map((d) => [d.itemId, d]));
   const subjects: Subject[] = [];
-  const estKm = estimateKm(readings, today);
-  for (const item of items) {
-    const due = itemDue(item, lastDone.get(item.id) ?? null, estKm, vehicle.type, today, readings);
+  // In schedule order, as the owner set it up; the snapshot's own order is by urgency.
+  for (const item of data.items) {
+    const due = dueById.get(item.id)!;
     // Unknown is never told, and leaves the mark as it was.
     if (due.status === "unknown") continue;
     subjects.push({
@@ -74,19 +62,17 @@ function subjectsOf({ vehicle, items, lastDone, readings }: DashboardVehicle, to
       thing: item.name,
       duePoint: `${due.dueDate ?? ""}|${due.dueKm ?? ""}`,
       level: LEVEL[due.status],
-      text: itemText(item.name, due, vehicle.type, readings, today),
+      text: itemText(due, snapshot),
     });
   }
   const renewals = [
-    ["roadtax", "Road tax", vehicle.roadtax_expiry],
-    ["insurance", "Insurance", vehicle.insurance_expiry],
+    ["roadtax", "Road tax", snapshot.roadtax],
+    ["insurance", "Insurance", snapshot.insurance],
   ] as const;
-  for (const [key, thing, expiry] of renewals) {
-    const s = expiryStatus(expiry, today);
+  for (const [key, thing, s] of renewals) {
     if (s.status === "unset") continue;
-    const lastCall = s.status === "soon" && s.daysLeft <= LAST_CALL_DAYS;
     const text = s.status === "overdue" ? `${thing} overdue` : `${thing} expires in ${days(s.daysLeft)}`;
-    subjects.push({ key, thing, duePoint: s.date, level: lastCall ? LEVEL.last_call : LEVEL[s.status], text });
+    subjects.push({ key, thing, duePoint: s.date, level: s.lastCall ? LEVEL.last_call : LEVEL[s.status], text });
   }
   return subjects;
 }
