@@ -1,12 +1,20 @@
 import { env } from "cloudflare:workers";
 import { SESSION_COOKIE } from "../src/auth";
 import { signSession } from "../src/session";
-import { listItems } from "../src/db";
+import { createVehicle, getVehicle, listItems, type Vehicle } from "../src/db";
+import type { VehicleType } from "../src/lib/templates";
 import { upsertUser } from "../src/users";
 
 /** Creates a user directly (as if they had signed in with Google) and returns its id. */
 export async function makeUser(email = "someone@example.com"): Promise<number> {
   return upsertUser(env.DB, `sub-${crypto.randomUUID()}`, email);
+}
+
+/** Creates a vehicle with its template schedule directly (as if added through the form) and returns it. */
+export async function makeVehicle(userId: number, type: VehicleType = "car", name = "Myvi"): Promise<Vehicle> {
+  const details = { type, name, plate: "", make: "", model: "", year: null, roadtax_expiry: null, insurance_expiry: null, insurer: "" };
+  const id = await createVehicle(env.DB, userId, details);
+  return (await getVehicle(env.DB, userId, id))!;
 }
 
 /** Request headers carrying a valid session for the given user. */

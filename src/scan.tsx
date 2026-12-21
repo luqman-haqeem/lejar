@@ -7,8 +7,6 @@ import { track } from "./analytics";
 import {
   getVehicle,
   giveBackScan,
-  listItems,
-  listOwnCategoryNames,
   listVehicles,
   scanCapReached,
   scansLeft,
@@ -17,11 +15,10 @@ import {
 import { scanPrefillOf } from "./scan-accuracy";
 import { scanReceipt } from "./openrouter";
 import { cleanupOrphans, deletePhoto, photoProblem, putReceipt, uploadTooLarge } from "./receipts";
-import { blankServiceForm, scanFormValues } from "./service-form";
+import { blankServiceForm, scanFormValues, serviceFormContext } from "./service-form";
 import { PhotoTooLarge } from "./views/PhotoTooLarge";
 import { SCAN_LIMIT_REACHED, ScanPage } from "./views/ScanPage";
 import { ServiceForm } from "./views/ServiceForm";
-import { hintReadings } from "./odometer";
 
 
 /** The caps from config (wrangler.jsonc vars). A malformed value is logged and the safe default used. */
@@ -92,7 +89,7 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
       return page("Couldn't store the photo just now. Please try again.", 503);
     }
     await inBackground(c, cleanupOrphans(c.env.RECEIPTS, c.env.DB));
-    const items = await listItems(c.env.DB, userId, vehicle.id);
+    const context = await serviceFormContext(c.env.DB, userId, vehicle);
     const today = c.get("today");
     const config = { apiKey: c.env.OPENROUTER_API_KEY, model: c.env.SCAN_MODEL };
     const result = await scanReceipt({ bytes: await file.arrayBuffer(), contentType: file.type }, config, today, aiFetch);
@@ -105,20 +102,20 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
       return page(SCAN_NOT_VEHICLE, 422);
     }
 
-    const form = result ? scanFormValues(result, items, vehicle.type) : { values: blankServiceForm(), unread: [] };
+    const form = result ? scanFormValues(result, context.items, vehicle.type) : { values: blankServiceForm(), unread: [] };
     return c.html(
       <ServiceForm
         today={c.get("today")}
         vehicle={vehicle}
-        items={items}
-        ownCategories={await listOwnCategoryNames(c.env.DB, userId)}
+        items={context.items}
+        ownCategories={context.ownCategories}
         values={form.values}
         mode={{ kind: "new" }}
         receiptKey={key}
         unread={form.unread}
         scanPrefill={result ? scanPrefillOf(form.values, form.unread) : null}
         notice={result ? SCAN_READ : SCAN_FAILED}
-        readings={await hintReadings(c.env.DB, userId, vehicle.id)}
+        readings={context.readings}
       />,
     );
   });

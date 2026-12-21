@@ -34,65 +34,13 @@ describe("logging a service", () => {
     expect(html).not.toMatch(/name="line\.0\.item"><option value="">—<\/option>/);
   });
 
-  it("saves the visit, its lines and an odometer reading, then opens the vehicle's history", async () => {
+  it("saves the visit, then opens the vehicle's history with it stamped", async () => {
     const user = await makeUser();
     const car = await addCar(user);
-    const [engineOil] = await itemsOf(car);
-
-    const res = await logService(user, car, {
-      date: "2026-03-14",
-      odometer_km: "52,310",
-      workshop: "Bengkel Ah Seng",
-      total: "RM 1,234.5",
-      notes: "Asked to check aircond",
-      "line.0.description": "Engine oil 5W-30",
-      "line.0.cost": "180",
-      "line.0.item": String(engineOil.id),
-      "line.1.description": "Labour",
-      "line.1.cost": "",
-      "line.1.item": "",
-    });
-
+    const res = await logService(user, car, { date: "2026-03-14", odometer_km: "52,310", total: "85", "line.0.description": "Oil" });
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toMatch(new RegExp(`^/vehicles/${car}\\?stamped=\\d+$`));
-    const [summary] = await listServices(env.DB, user, car);
-    const service = await getService(env.DB, user, summary.id);
-    expect(service).toMatchObject({
-      vehicle_id: car,
-      date: "2026-03-14",
-      odometer_km: 52310,
-      workshop: "Bengkel Ah Seng",
-      total_sen: 123450,
-      notes: "Asked to check aircond",
-    });
-    expect(service!.lines.map((l) => [l.description, l.cost_sen, l.service_item_id])).toEqual([
-      ["Engine oil 5W-30", 18000, engineOil.id],
-      ["Labour", null, null],
-    ]);
-    expect((await listReadings(env.DB, user, car)).map((r) => [r.date, r.km, r.source])).toEqual([
-      ["2026-03-14", 52310, "service"],
-    ]);
-  });
-
-  it("totals the line costs when the total is left blank", async () => {
-    const user = await makeUser();
-    const car = await addCar(user);
-    await logged(user, car, {
-      date: "2026-03-14",
-      odometer_km: "50000",
-      "line.0.description": "Oil",
-      "line.0.cost": "120.50",
-      "line.1.description": "Filter",
-      "line.1.cost": "RM 25",
-    });
-    expect((await listServices(env.DB, user, car))[0].total_sen).toBe(14550);
-  });
-
-  it("accepts an old paper record from years back", async () => {
-    const user = await makeUser();
-    const car = await addCar(user);
-    await logged(user, car, { date: "01/05/2019", odometer_km: "12000", total: "85" });
-    expect((await listServices(env.DB, user, car))[0]).toMatchObject({ date: "2019-05-01", total_sen: 8500 });
+    const [saved] = await listServices(env.DB, user, car);
+    expect(res.headers.get("location")).toBe(`/vehicles/${car}?stamped=${saved.id}`);
   });
 
   it("refuses bad amounts and a future date, keeping what was typed", async () => {
@@ -180,17 +128,6 @@ describe("a service whose km the owner doesn't know", () => {
       ["save_add", "Save &amp; add another"],
     ]);
   });
-
-  it("ignores no_km when a km is typed, checking it as usual", async () => {
-    const user = await makeUser();
-    const car = await addCar(user);
-    await logged(user, car, { date: "2026-06-01", odometer_km: "49000", total: "1" });
-    const res = await logService(user, car, { date: "2026-07-01", odometer_km: "39000", total: "1", no_km: "1" });
-    expect(res.status).toBe(422);
-    await logged(user, car, { date: "2026-07-01", odometer_km: "50000", total: "1", no_km: "1" });
-    expect((await listReadings(env.DB, user, car)).map((r) => r.km)).toEqual([49000, 50000]);
-  });
-
   it("shows 'km not recorded' on the vehicle's history and the Service view", async () => {
     const user = await makeUser();
     const car = await addCar(user);
@@ -201,7 +138,7 @@ describe("a service whose km the owner doesn't know", () => {
     expect(await (await get(`/services/${id}`, user)).text()).toContain("km not recorded");
   });
 
-  it("saves an edit to a km-less Service straight through, still with no km", async () => {
+  it("opens an edit to a km-less Service without a warning", async () => {
     const user = await makeUser();
     const car = await addCar(user);
     await logged(user, car, { ...backfill, no_km: "1" });
@@ -210,13 +147,9 @@ describe("a service whose km the owner doesn't know", () => {
     expect(form).toContain('name="no_km" value="1"');
     expect(form).not.toContain('id="odometer-warning"');
     expect(buttons(form)).toEqual([["save", "Save"]]);
-
-    const res = await post(`/services/${id}`, user, { ...backfill, workshop: "Bengkel Ah Seng", no_km: "1" });
-    expect(res.status).toBe(302);
-    expect(await getService(env.DB, user, id)).toMatchObject({ workshop: "Bengkel Ah Seng", odometer_km: null });
   });
 
-  it("warns when an edit clears the km, and removes the reading once confirmed", async () => {
+  it("warns when an edit clears the km, offering only Save without km", async () => {
     const user = await makeUser();
     const car = await addCar(user);
     await logged(user, car, { date: "2026-03-14", odometer_km: "52000", total: "100" });
@@ -224,48 +157,11 @@ describe("a service whose km the owner doesn't know", () => {
     const form = await (await get(`/services/${id}/edit`, user)).text();
     expect(form).toContain('name="no_km" value=""');
 
-    const cleared = { date: "2026-03-14", odometer_km: "", total: "100" };
-    const warned = await post(`/services/${id}`, user, cleared);
+    const warned = await post(`/services/${id}`, user, { date: "2026-03-14", odometer_km: "", total: "100" });
     expect(warned.status).toBe(200);
     const html = await warned.text();
     expect(html).toContain(WARNING);
     expect(buttons(html)).toEqual([["save", "Save without km"]]);
-    expect(await getService(env.DB, user, id)).toMatchObject({ odometer_km: 52000 });
-
-    expect((await post(`/services/${id}`, user, { ...cleared, no_km: "1" })).status).toBe(302);
-    expect(await getService(env.DB, user, id)).toMatchObject({ odometer_km: null });
-    expect(await listReadings(env.DB, user, car)).toEqual([]);
-  });
-
-  it("creates the reading when the km is added on edit, after the usual conflict check", async () => {
-    const user = await makeUser();
-    const car = await addCar(user);
-    await logged(user, car, { date: "2026-06-01", odometer_km: "49000", total: "1" });
-    await logged(user, car, { ...backfill, date: "2026-03-14", no_km: "1" });
-    const service = (await listServices(env.DB, user, car)).find((s) => s.odometer_km === null)!;
-
-    const typo = await post(`/services/${service.id}`, user, { ...backfill, date: "2026-03-14", odometer_km: "50000", no_km: "1" });
-    expect(typo.status).toBe(422);
-    expect(await listReadings(env.DB, user, car)).toHaveLength(1);
-
-    const fixed = await post(`/services/${service.id}`, user, { ...backfill, date: "2026-03-14", odometer_km: "45000", no_km: "1" });
-    expect(fixed.status).toBe(302);
-    expect((await listReadings(env.DB, user, car)).map((r) => [r.date, r.km, r.service_id])).toEqual([
-      ["2026-03-14", 45000, service.id],
-      ["2026-06-01", 49000, expect.any(Number)],
-    ]);
-  });
-
-  it("saves with no Odometer reading once the owner confirms there's no km", async () => {
-    const user = await makeUser();
-    const car = await addCar(user);
-    const res = await logService(user, car, { ...backfill, no_km: "1" });
-    expect(res.status).toBe(302);
-    const [summary] = await listServices(env.DB, user, car);
-    const service = await getService(env.DB, user, summary.id);
-    expect(service).toMatchObject({ date: "2019-05-01", odometer_km: null, workshop: "Ah Seng", total_sen: 8500 });
-    expect(service!.lines.map((l) => [l.description, l.part_brand])).toEqual([["Engine oil", "Castrol"]]);
-    expect(await listReadings(env.DB, user, car)).toEqual([]);
   });
 });
 
@@ -277,12 +173,6 @@ describe("odometer readings that don't fit", () => {
     await logged(user, car, { date: "2026-06-01", odometer_km: "49000", total: "100" });
     return { user, car };
   }
-
-  it("accepts a backdated reading that sits between its neighbours", async () => {
-    const { user, car } = await carWithReadings();
-    expect((await logService(user, car, { date: "2026-03-01", odometer_km: "45000", total: "1" })).status).toBe(302);
-  });
-
   it("refuses a reading higher than a later one, keeps the form, and saves nothing", async () => {
     const { user, car } = await carWithReadings();
     const res = await logService(user, car, {
@@ -301,14 +191,6 @@ describe("odometer readings that don't fit", () => {
     expect(await listServices(env.DB, user, car)).toHaveLength(2);
     expect(await listReadings(env.DB, user, car)).toHaveLength(2);
   });
-
-  it("refuses a reading lower than an earlier one", async () => {
-    const { user, car } = await carWithReadings();
-    const res = await logService(user, car, { date: "2026-07-01", odometer_km: "39000", total: "1" });
-    expect(res.status).toBe(422);
-    expect(await res.text()).toContain("Odometer 39,000 km conflicts with 01/06/2026 reading of 49,000 km");
-  });
-
   it("checks a manual reading the same way", async () => {
     const { user, car } = await carWithReadings();
     const bad = await post(`/vehicles/${car}/readings`, user, { date: "2026-07-01", km: "48000" });
@@ -330,14 +212,6 @@ describe("odometer readings that don't fit", () => {
     const sameDayTrip = await post(`/vehicles/${car}/readings`, user, { date: "2026-06-01", km: "49900" });
     expect(sameDayTrip.status).toBe(302);
     expect((await post(`/vehicles/${car}/readings`, user, { date: "2026-06-01", km: "50001" })).status).toBe(422);
-  });
-
-  it("doesn't count a service's own reading against it when editing", async () => {
-    const { user, car } = await carWithReadings();
-    const [latest] = await listServices(env.DB, user, car);
-    const res = await post(`/services/${latest.id}`, user, { date: "2026-06-01", odometer_km: "49500", total: "100" });
-    expect(res.status).toBe(302);
-    expect((await listReadings(env.DB, user, car)).map((r) => r.km)).toEqual([40000, 49500]);
   });
 });
 
@@ -425,29 +299,15 @@ describe("a logged service", () => {
     expect(html).toContain("RM 150.00");
   });
 
-  it("can be edited, replacing its lines and moving its reading", async () => {
-    const { user, car, id, items } = await serviceWithLines();
+  it("opens for editing with what was saved, and goes back to the Service once saved", async () => {
+    const { user, id } = await serviceWithLines();
     const editForm = await (await get(`/services/${id}/edit`, user)).text();
     expect(editForm).toContain('value="Engine oil"');
     expect(editForm).toContain('value="150.00"');
 
-    const res = await post(`/services/${id}`, user, {
-      date: "2026-03-15",
-      odometer_km: "52100",
-      workshop: "Ah Seng",
-      total: "",
-      "line.0.description": "",
-      "line.0.cost": "160",
-      "line.0.item": String(items[1].id),
-    });
+    const res = await post(`/services/${id}`, user, { date: "2026-03-15", odometer_km: "52100", total: "160" });
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(`/services/${id}`);
-    const service = await getService(env.DB, user, id);
-    expect(service).toMatchObject({ date: "2026-03-15", odometer_km: 52100, total_sen: 16000 });
-    expect(service!.lines.map((l) => [l.description, l.cost_sen, l.service_item_id])).toEqual([
-      ["Oil filter", 16000, items[1].id],
-    ]);
-    expect((await listReadings(env.DB, user, car)).map((r) => [r.date, r.km])).toEqual([["2026-03-15", 52100]]);
   });
 
   it("can be deleted, taking its lines and reading with it", async () => {

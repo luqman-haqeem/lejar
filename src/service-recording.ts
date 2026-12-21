@@ -1,0 +1,270 @@
+import {
+  createService,
+  type LineInput,
+  listItems,
+  listOwnCategoryNames,
+  receiptKeyInUse,
+  type Service,
+  type ServiceInput,
+  type ServiceItem,
+  serviceWithReceipt,
+  updateService,
+  type Vehicle,
+} from "./db";
+import { type FormErrors, isBlankRow, type Parsed, parseCount } from "./form";
+import { categoryNameProblem, isCategory, itemCategory, NEW_CATEGORY } from "./lib/categories";
+import { parseDateInput } from "./lib/dates";
+import { parseRM } from "./lib/money";
+import { formatPartSpec, positionsFor } from "./lib/parts";
+import type { VehicleType } from "./lib/templates";
+import { checkOdometer } from "./odometer";
+import { cleanupOrphans, deletePhoto, isOwnKey, photoProblem, putReceipt, receiptExists } from "./receipts";
+import { kmUnconfirmed, MAX_LINES, type ServiceFormValues } from "./service-form";
+
+/*
+ * Service recording: saving a new Service, or an edit to one, from the service form's values. The rules
+ * run in a fixed order: the receipt photo is settled first (a new one is stored straight away, so it
+ * survives the form coming back with errors), then the values are parsed, a blank km must be confirmed,
+ * and the km must fit the vehicle's other readings. Only then is anything written to the database.
+ */
+
+export type RecordingDeps = {
+  db: D1Database;
+  bucket: R2Bucket;
+  /** Runs work that needn't hold up the reply (the orphan photo sweep). */
+  defer: (work: Promise<unknown>) => Promise<void>;
+};
+
+/** What the form says about its receipt photo. */
+export type PhotoChoice = {
+  /** The photo already attached: an earlier upload, or the Service's current photo when editing. */
+  postedKey: string | null;
+  /** "Remove this photo" was ticked. */
+  remove: boolean;
+  /** A newly chosen photo, which replaces the attached one. */
+  file: File | null;
+};
+
+export type RejectReason =
+  | "invalid"
+  | "confirm_km"
+  | "odometer_conflict"
+  | "photo_too_large"
+  | "photo_wrong_type"
+  | "photo_expired";
+
+export type RecordingOutcome =
+  | { kind: "saved"; serviceId: number }
+  /** The same new-Service form sent again: its receipt is already on this saved Service. */
+  | { kind: "duplicate"; serviceId: number; vehicleId: number }
+  /** A schedule item that isn't the vehicle's, a photo key that isn't the Owner's, or a Service gone. */
+  | { kind: "not_found" }
+  /**
+   * Nothing saved. `errors` are keyed by form field; `receiptKey` is the photo the form should keep
+   * (a new one stays stored, so the owner needn't choose it again). `confirm_km` has no errors: the km is
+   * blank and the owner hasn't yet confirmed saving without it.
+   */
+  | { kind: "rejected"; reason: RejectReason; errors: FormErrors; receiptKey: string | null };
+
+/** An edit has no double-submit check: sending it again saves the same values again. */
+export type RevisionOutcome = Exclude<RecordingOutcome, { kind: "duplicate" }>;
+
+/** Records a new Service on the Owner's vehicle. */
+export async function recordService(
+  deps: RecordingDeps,
+  userId: number,
+  vehicle: Vehicle,
+  values: ServiceFormValues,
+  photo: PhotoChoice,
+  today: string,
+): Promise<RecordingOutcome> {
+  // A second tap on Save while the first was on its way still carries the receipt the first one saved.
+  if (photo.postedKey !== null && isOwnKey(photo.postedKey, userId)) {
+    const saved = await serviceWithReceipt(deps.db, userId, photo.postedKey);
+    if (saved) return { kind: "duplicate", serviceId: saved.id, vehicleId: saved.vehicle_id };
+  }
+  return settle(deps, userId, vehicle, values, photo, today, null, async (s) => {
+    const id = await createService(deps.db, userId, vehicle.id, s);
+    return id === null ? { kind: "not_found" } : { kind: "saved", serviceId: id };
+  });
+}
+
+/** Saves an edit to the Owner's Service; a replaced or removed photo is deleted once the edit is saved. */
+export async function reviseService(
+  deps: RecordingDeps,
+  userId: number,
+  owned: { service: Pick<Service, "id" | "receipt_key">; vehicle: Vehicle },
+  values: ServiceFormValues,
+  photo: PhotoChoice,
+  today: string,
+): Promise<RevisionOutcome> {
+  const { id, receipt_key: oldKey } = owned.service;
+  return settle(deps, userId, owned.vehicle, values, photo, today, owned.service, async (s) => {
+    if (!(await updateService(deps.db, userId, id, s))) return { kind: "not_found" };
+    if (oldKey !== s.receipt_key) await deletePhoto(deps.bucket, oldKey);
+    return { kind: "saved", serviceId: id };
+  });
+}
+
+/** The pipeline both share: checks everything, in order, then calls `save`. */
+async function settle(
+  deps: RecordingDeps,
+  userId: number,
+  vehicle: Vehicle,
+  values: ServiceFormValues,
+  photo: PhotoChoice,
+  today: string,
+  editing: Pick<Service, "id" | "receipt_key"> | null,
+  save: (s: ServiceInput) => Promise<RevisionOutcome>,
+): Promise<RevisionOutcome> {
+  const [items, own] = await Promise.all([listItems(deps.db, userId, vehicle.id), listOwnCategoryNames(deps.db, userId)]);
+  // Tagging a line with a schedule item that isn't this vehicle's is treated like any other id that
+  // isn't the user's: nothing saved.
+  const itemIds = new Set(items.map((i) => String(i.id)));
+  if (values.lines.some((l) => l.item !== "" && !itemIds.has(l.item))) return { kind: "not_found" };
+
+  const attached = await attachPhoto(deps, userId, photo, editing?.receipt_key ?? null);
+  if (attached.kind === "not_found") return attached;
+
+  const parsed = parseServiceForm(values, items, today, vehicle.type, own);
+  const reject = (reason: RejectReason, errors: FormErrors, receiptKey = attached.key) =>
+    ({ kind: "rejected", reason, errors, receiptKey }) as const;
+  if (attached.kind === "problem") {
+    return reject(attached.reason, { photo: attached.message, ...(parsed.ok ? {} : parsed.errors) });
+  }
+  if (!parsed.ok) return reject("invalid", parsed.errors);
+  if (kmUnconfirmed(values.service)) return reject("confirm_km", {});
+  const { date, odometer_km } = parsed.value;
+  const conflict =
+    odometer_km !== null && (await checkOdometer(deps.db, userId, vehicle.id, date, odometer_km, editing?.id ?? null));
+  if (conflict) return reject("odometer_conflict", { odometer_km: conflict });
+  return save({ ...parsed.value, receipt_key: attached.key });
+}
+
+type Attached =
+  | { kind: "ok"; key: string | null }
+  | { kind: "not_found" }
+  | { kind: "problem"; reason: RejectReason; message: string; key: string | null };
+
+/**
+ * Works out which receipt photo the Service ends up with. `remove` drops the attached one; a new file
+ * replaces it and is stored straight away. A posted key that isn't the Service's current photo must be
+ * the Owner's own unsaved upload: not anyone else's photo and not one another Service already uses.
+ */
+async function attachPhoto(
+  deps: RecordingDeps,
+  userId: number,
+  photo: PhotoChoice,
+  currentKey: string | null,
+): Promise<Attached> {
+  let key = photo.postedKey;
+  const isCurrent = key !== null && key === currentKey;
+  if (key !== null && !isCurrent && (!isOwnKey(key, userId) || (await receiptKeyInUse(deps.db, key)))) {
+    return { kind: "not_found" };
+  }
+  if (photo.remove) key = null;
+
+  if (photo.file) {
+    const problem = photoProblem(photo.file);
+    if (problem) {
+      const reason = problem.status === 413 ? "photo_too_large" : "photo_wrong_type";
+      return { kind: "problem", reason, message: problem.message, key };
+    }
+    key = await putReceipt(deps.bucket, userId, photo.file);
+    await deps.defer(cleanupOrphans(deps.bucket, deps.db));
+  } else if (key !== null && !isCurrent && !(await receiptExists(deps.bucket, key))) {
+    return { kind: "problem", reason: "photo_expired", message: "The attached photo has expired. Please attach it again.", key: null };
+  }
+  return { kind: "ok", key };
+}
+
+const AMOUNT_HINT = "must be an amount like 85 or RM 1,234.50.";
+
+/**
+ * Blank line rows are dropped. Item ids are already known to be the vehicle's. A line tagged with a
+ * schedule item but no description takes the item's name. A blank total becomes the sum of the line
+ * costs. Any past date is fine; future ones aren't.
+ * A line's category is a built-in one, one of `ownCategories`, or a new one named on the line; lines
+ * naming the same new one (ignoring case) share it.
+ */
+function parseServiceForm(
+  { service: v, lines: rows }: ServiceFormValues,
+  items: ServiceItem[],
+  today: string,
+  vehicleType: VehicleType,
+  ownCategories: readonly string[],
+): Parsed<Omit<ServiceInput, "receipt_key">> {
+  const errors: FormErrors = {};
+
+  const date = v.date === "" ? null : parseDateInput(v.date);
+  if (v.date === "") errors.date = "Enter the service date.";
+  else if (date === null) errors.date = "The service date isn't a valid date.";
+  else if (date > today) errors.date = "The service date can't be in the future.";
+
+  // A blank km parses as none; whether the owner confirmed that is the pipeline's step after this.
+  const km = parseCount(v.odometer_km, 0, 10_000_000);
+  if (km === undefined) errors.odometer_km = "The odometer reading must be a whole number of km.";
+
+  const lines: LineInput[] = [];
+  // New categories named so far, by lowercased name.
+  const newCategories = new Map<string, string>();
+  rows.forEach((r, n) => {
+    if (isBlankRow(r)) return;
+    const key = (f: string) => `line.${n}.${f}`;
+    const itemId = r.item === "" ? null : Number(r.item);
+    const item = items.find((i) => i.id === itemId);
+    const description = r.description || item?.name || "";
+    const label = description || `Line ${n + 1}`;
+    if (!description) errors[key("description")] = `${label}: describe the work or part.`;
+    const cost = r.cost === "" ? null : parseRM(r.cost);
+    if (r.cost !== "" && cost === null) errors[key("cost")] = `${label}: cost ${AMOUNT_HINT}`;
+    const warranty = r.warranty_until === "" ? null : parseDateInput(r.warranty_until);
+    if (r.warranty_until !== "" && warranty === null) errors[key("warranty_until")] = `${label}: warranty until isn't a valid date.`;
+    if (r.position !== "" && !positionsFor(vehicleType).includes(r.position)) {
+      errors[key("position")] = `${label}: choose a position from the list.`;
+    }
+    let category: string | null = null;
+    if (r.category === NEW_CATEGORY) {
+      const same = newCategories.get(r.new_category.toLowerCase());
+      const problem = same ? null : categoryNameProblem(r.new_category, ownCategories);
+      if (problem) errors[key("new_category")] = `${label}: ${problem}`;
+      else {
+        category = same ?? r.new_category;
+        newCategories.set(r.new_category.toLowerCase(), category);
+      }
+    } else if (isCategory(r.category) || ownCategories.includes(r.category)) {
+      category = r.category;
+    } else if (r.category !== "") {
+      errors[key("category")] = `${label}: choose a category from the list.`;
+    }
+    lines.push({
+      description,
+      cost_sen: cost,
+      service_item_id: item ? item.id : null,
+      part_brand: r.brand || null,
+      part_spec: formatPartSpec(r.spec) || null,
+      part_position: r.position || null,
+      warranty_until: warranty,
+      // A line resetting a reminder takes the item's category unless the owner chose one.
+      category: category ?? (item && itemCategory(item.name)) ?? null,
+    });
+  });
+  if (lines.length > MAX_LINES) errors.lines = `A service can have at most ${MAX_LINES} lines.`;
+
+  const total = v.total === "" ? lines.reduce((sum, l) => sum + (l.cost_sen ?? 0), 0) : parseRM(v.total);
+  if (total === null) errors.total = `Total ${AMOUNT_HINT}`;
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    value: {
+      date: date!,
+      odometer_km: km ?? null,
+      workshop: v.workshop,
+      total_sen: total!,
+      notes: v.notes,
+      lines,
+      new_categories: [...newCategories.values()],
+    },
+  };
+}
