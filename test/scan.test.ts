@@ -233,6 +233,32 @@ describe("scanning a receipt", () => {
     }
   });
 
+  it("turns away a photo that isn't a vehicle receipt, keeping neither its details nor the photo", async () => {
+    const { app } = appReplying(
+      JSON.stringify({ date: "2026-09-02", workshop: "Restoran Maju", total: "18.50", lines: [{ description: "Nasi lemak", cost: "12" }], vehicle_receipt: "no" }),
+    );
+    const user = await makeUser();
+    const car = await addCar(app, user);
+    const res = await scan(app, user, { vehicle: String(car), photo: photo() });
+    expect(res.status).toBe(422);
+    const html = await res.text();
+    expect(html).toContain("look like a receipt for vehicle work or parts");
+    expect(html).toContain('action="/scan"');
+    expect(html).toContain(`href="/services/new?vehicle=${car}"`);
+    expect(html).not.toContain("Nasi lemak");
+    expect(html).toContain("19 scans left today");
+    expect(await storedKeys(user)).toEqual([]);
+  });
+
+  it("opens the form unless the AI clearly says it isn't a vehicle receipt", async () => {
+    for (const vehicle_receipt of ["yes", "", "maybe", undefined]) {
+      const { app } = appReplying(JSON.stringify({ ...JSON.parse(READ), vehicle_receipt }));
+      const user = await makeUser();
+      const car = await addCar(app, user);
+      expect((await scan(app, user, { vehicle: String(car), photo: photo() })).status).toBe(200);
+    }
+  });
+
   it("refuses an oversized or non-image upload without storing it or calling the AI", async () => {
     const { app, calls } = appReplying(READ);
     const user = await makeUser();

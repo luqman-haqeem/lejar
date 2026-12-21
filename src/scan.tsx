@@ -16,7 +16,7 @@ import {
 } from "./db";
 import { scanPrefillOf } from "./scan-accuracy";
 import { scanReceipt } from "./openrouter";
-import { cleanupOrphans, photoProblem, putReceipt, uploadTooLarge } from "./receipts";
+import { cleanupOrphans, deletePhoto, photoProblem, putReceipt, uploadTooLarge } from "./receipts";
 import { blankServiceForm, scanFormValues } from "./service-form";
 import { PhotoTooLarge } from "./views/PhotoTooLarge";
 import { SCAN_LIMIT_REACHED, ScanPage } from "./views/ScanPage";
@@ -36,6 +36,8 @@ function caps(c: Context<AppEnv>) {
 }
 
 export const SCAN_FAILED = "Couldn't read receipt — fill in manually";
+export const SCAN_NOT_VEHICLE =
+  "That doesn't look like a receipt for vehicle work or parts. Choose another photo, or log the service by hand.";
 export const SCAN_READ = "Check what was read from the receipt, fill in anything highlighted, then save.";
 
 export function scanRoutes(aiFetch: typeof fetch = fetch) {
@@ -63,7 +65,7 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
     if (!vehicle) return notFound(c);
 
     const { perUser, global } = caps(c);
-    const page = async (error: string, status: 400 | 413 | 415 | 429 | 503) => {
+    const page = async (error: string, status: 400 | 413 | 415 | 422 | 429 | 503) => {
       const [vehicles, left] = await Promise.all([
         listVehicles(c.env.DB, userId),
         scansLeft(c.env.DB, userId, c.get("today"), perUser, global),
@@ -95,7 +97,13 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
     const config = { apiKey: c.env.OPENROUTER_API_KEY, model: c.env.SCAN_MODEL };
     const result = await scanReceipt({ bytes: await file.arrayBuffer(), contentType: file.type }, config, today, aiFetch);
 
-    await track(c, "receipt scanned", { read: result !== null });
+    // A photo of something else (a lunch receipt) never reaches the form. The scan still counts: it was paid for.
+    const usable = result !== null && !result.not_vehicle;
+    await track(c, "receipt scanned", { read: usable });
+    if (result?.not_vehicle) {
+      await inBackground(c, deletePhoto(c.env.RECEIPTS, key));
+      return page(SCAN_NOT_VEHICLE, 422);
+    }
 
     const form = result ? scanFormValues(result, items, vehicle.type) : { values: blankServiceForm(), unread: [] };
     return c.html(

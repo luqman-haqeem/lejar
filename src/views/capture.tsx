@@ -5,7 +5,8 @@ import { CameraIcon } from "./icons";
 /**
  * A receipt photo picker drawn as one large tap target. The real file input covers it invisibly, so
  * taps, keyboard and screen readers all reach the native control (iOS offers camera or library).
- * public/app.js shrinks the photo and shows the chosen file's name in [data-file-name].
+ * public/app.js shrinks the photo and shows the chosen file's name in
+ * [data-file-name], with a preview of it under the target.
  */
 export function PhotoCapture({
   title,

@@ -78,7 +78,8 @@ async function scoreOne(model: string, t: Truth): Promise<Score> {
   const started = Date.now();
   const scan = await scanReceipt({ bytes, contentType: "image/jpeg" }, { apiKey: apiKey!, model }, today, meteredFetch);
   const ms = Date.now() - started;
-  if (!scan) return { failed: true, ms, date: false, odo: false, workshop: false, total: false, lineCount: false, costs: 0 };
+  // Turning away a real workshop receipt is as bad as not reading it.
+  if (!scan || scan.not_vehicle) return { failed: true, ms, date: false, odo: false, workshop: false, total: false, lineCount: false, costs: 0 };
   return {
     failed: false,
     ms,
