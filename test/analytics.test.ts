@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { analyticsId } from "../src/analytics";
+import { getService, listServices } from "../src/db";
 import { createApp } from "../src/index";
 import { fakeGoogle, signInThroughGoogle } from "./fake-google";
 import { makeUser, sessionHeaders } from "./helpers";
@@ -247,6 +248,18 @@ describe("scan accuracy on `service saved`", () => {
       "line.3.cost": "40",
     });
     expect(res.status).toBe(302);
+    expect(only(sent, "service saved").map(ours)).toEqual([
+      { source: "scan", with_km: true, fields_prefilled: 8, fields_changed: 3, fields_left_blank: 2 },
+    ]);
+  });
+
+  it("counts a line as removed whatever value its Remove box posts, as the saved Service does", async () => {
+    const { app, sent, user, fields } = await scannedForm();
+    // A checkbox with no value posts "on": the form leaves the line out, so the counts must too.
+    const res = await post(app, "/services", user, { ...fields, total: "250", "line.1.remove": "on" });
+    expect(res.status).toBe(302);
+    const [{ id }] = await listServices(env.DB, user, Number(fields.vehicle_id));
+    expect((await getService(env.DB, user, id))!.lines.map((l) => l.description)).toEqual(["Minyak hitam 4L", "Wiper blade"]);
     expect(only(sent, "service saved").map(ours)).toEqual([
       { source: "scan", with_km: true, fields_prefilled: 8, fields_changed: 3, fields_left_blank: 2 },
     ]);
