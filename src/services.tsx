@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { AppEnv } from "./app-types";
+import { seesDue } from "./sees-due";
 import { idOf, notFound } from "./http";
 import { deleteService, getService, getVehicle, listItems, type Vehicle } from "./db";
 import type { Body } from "./form";
@@ -115,7 +116,7 @@ export function serviceRoutes() {
     );
   });
 
-  routes.post("/services", async (c) => {
+  routes.post("/services", seesDue, async (c) => {
     if (uploadTooLarge(c.req.raw)) return tooLarge(c);
     const userId = c.get("userId");
     const body = await c.req.parseBody();
@@ -167,7 +168,7 @@ export function serviceRoutes() {
     );
   });
 
-  routes.post("/services/:id{[0-9]+}", async (c) => {
+  routes.post("/services/:id{[0-9]+}", seesDue, async (c) => {
     if (uploadTooLarge(c.req.raw)) return tooLarge(c);
     const owned = await ownedService(c);
     if (!owned) return notFound(c);
@@ -178,7 +179,7 @@ export function serviceRoutes() {
     return unsaved(c, body, owned.vehicle, { kind: "edit", serviceId: owned.service.id }, outcome);
   });
 
-  routes.post("/services/:id{[0-9]+}/delete", async (c) => {
+  routes.post("/services/:id{[0-9]+}/delete", seesDue, async (c) => {
     const deleted = await deleteService(c.env.DB, c.get("userId"), Number(c.req.param("id")));
     if (!deleted) return notFound(c);
     await deletePhoto(c.env.RECEIPTS, deleted.receiptKey);
