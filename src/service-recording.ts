@@ -1,6 +1,7 @@
 import {
   createService,
   type LineInput,
+  recentTwin,
   listItems,
   listOwnCategoryNames,
   receiptKeyInUse,
@@ -55,7 +56,10 @@ export type RejectReason =
 
 export type RecordingOutcome =
   | { kind: "saved"; serviceId: number }
-  /** The same new-Service form sent again: its receipt is already on this saved Service. */
+  /**
+   * The same new-Service form sent again: its receipt is already on this saved Service, or (with no receipt)
+   * a Service with the same date, km, total and lines was saved within the last minute.
+   */
   | { kind: "duplicate"; serviceId: number; vehicleId: number }
   /** A schedule item that isn't the vehicle's, a photo key that isn't the Owner's, or a Service gone. */
   | { kind: "not_found" }
@@ -68,6 +72,9 @@ export type RecordingOutcome =
 
 /** An edit has no double-submit check: sending it again saves the same values again. */
 export type RevisionOutcome = Exclude<RecordingOutcome, { kind: "duplicate" }>;
+
+/** How recently a Service with the same details must have been saved to count as the same form sent again. */
+export const TWIN_WINDOW_MS = 60_000;
 
 /** Records a new Service on the Owner's vehicle. */
 export async function recordService(
@@ -84,6 +91,11 @@ export async function recordService(
     if (saved) return { kind: "duplicate", serviceId: saved.id, vehicleId: saved.vehicle_id };
   }
   return settle(deps, userId, vehicle, values, photo, today, null, async (s) => {
+    // The same form sent again with no receipt (a retry, or back and Save again): the Service it saved,
+    // when one with the same details was saved moments ago.
+    const since = new Date(Date.now() - TWIN_WINDOW_MS).toISOString();
+    const twin = await recentTwin(deps.db, userId, vehicle.id, s, since);
+    if (twin !== null) return { kind: "duplicate", serviceId: twin, vehicleId: vehicle.id };
     const id = await createService(deps.db, userId, vehicle.id, s);
     return id === null ? { kind: "not_found" } : { kind: "saved", serviceId: id };
   });
@@ -106,8 +118,10 @@ export async function reviseService(
   });
 }
 
+type Unsaved = Extract<RecordingOutcome, { kind: "not_found" | "rejected" }>;
+
 /** The pipeline both share: checks everything, in order, then calls `save`. */
-async function settle(
+async function settle<Saved extends RecordingOutcome>(
   deps: RecordingDeps,
   userId: number,
   vehicle: Vehicle,
@@ -115,8 +129,8 @@ async function settle(
   photo: PhotoChoice,
   today: string,
   editing: Pick<Service, "id" | "receipt_key"> | null,
-  save: (s: ServiceInput) => Promise<RevisionOutcome>,
-): Promise<RevisionOutcome> {
+  save: (s: ServiceInput) => Promise<Saved>,
+): Promise<Saved | Unsaved> {
   const [items, own] = await Promise.all([listItems(deps.db, userId, vehicle.id), listOwnCategoryNames(deps.db, userId)]);
   // Tagging a line with a schedule item that isn't this vehicle's is treated like any other id that
   // isn't the user's: nothing saved.
