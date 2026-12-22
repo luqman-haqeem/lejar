@@ -14,16 +14,16 @@
   "license": "ISC",
   "dependencies": {
     "fflate": "^0.8.4",
-    "hono": "^5.0.2",
-    "posthog-node": "^6.9.0"
+    "hono": "^5.0.3",
+    "posthog-node": "^6.13.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@cloudflare/vitest-plugin": "^1.11.3",
-    "@cloudflare/workers-types": "^5.20261127.1",
-    "typescript": "^7.0.2",
+    "@biomejs/biome": "2.6.11",
+    "@cloudflare/vitest-plugin": "^1.13.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "typescript": "^7.1.2",
     "vitest": "5.1",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.176.0"
   },
   "overrides": {
     "ws": "^8.23.0"
