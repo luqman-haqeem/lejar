@@ -2,6 +2,7 @@ import { track } from "./analytics";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { AppEnv } from "./app-types";
+import { seesDue } from "./sees-due";
 import { notFound } from "./http";
 import {
   addReading,
@@ -115,7 +116,7 @@ export function vehicleRoutes() {
   // on the way to Scan goes straight on to Scan.
   // The photo is stored only once the whole form is valid, so a failed submit leaves nothing behind
   // (the user picks it again).
-  routes.post("/vehicles", async (c) => {
+  routes.post("/vehicles", seesDue, async (c) => {
     if (uploadTooLarge(c.req.raw)) return tooLarge(c);
     const body = await c.req.parseBody();
     const from = isAddFrom(body.from) ? body.from : "profile";
@@ -162,7 +163,7 @@ export function vehicleRoutes() {
 
   // The start block's oil question: one tap sets the Baseline on Engine oil (and an Oil filter on the
   // same interval). "Not sure" with no km saves nothing; nothing records that it was skipped.
-  routes.post("/vehicles/:id{[0-9]+}/oil", async (c) => {
+  routes.post("/vehicles/:id{[0-9]+}/oil", seesDue, async (c) => {
     const userId = c.get("userId");
     const vehicle = await getVehicle(c.env.DB, userId, Number(c.req.param("id")));
     if (!vehicle) return notFound(c);
@@ -187,7 +188,7 @@ export function vehicleRoutes() {
     return c.redirect(`/vehicles/${vehicle.id}?oil=1`, 302);
   });
 
-  routes.post("/vehicles/:id{[0-9]+}/readings", async (c) => {
+  routes.post("/vehicles/:id{[0-9]+}/readings", seesDue, async (c) => {
     const vehicle = await getVehicle(c.env.DB, c.get("userId"), Number(c.req.param("id")));
     if (!vehicle) return notFound(c);
 
@@ -207,7 +208,7 @@ export function vehicleRoutes() {
     return c.redirect(`/vehicles/${vehicle.id}`, 302);
   });
 
-  routes.post("/readings/:id{[0-9]+}/delete", async (c) => {
+  routes.post("/readings/:id{[0-9]+}/delete", seesDue, async (c) => {
     const vehicleId = await deleteManualReading(c.env.DB, c.get("userId"), Number(c.req.param("id")));
     if (vehicleId === null) return notFound(c);
     return c.redirect(`/vehicles/${vehicleId}`, 302);
@@ -230,7 +231,7 @@ export function vehicleRoutes() {
     );
   });
 
-  routes.post("/vehicles/:id{[0-9]+}", async (c) => {
+  routes.post("/vehicles/:id{[0-9]+}", seesDue, async (c) => {
     const id = Number(c.req.param("id"));
     const userId = c.get("userId");
     const vehicle = await getVehicle(c.env.DB, userId, id);
@@ -272,7 +273,7 @@ export function vehicleRoutes() {
     return c.redirect("/", 302);
   });
 
-  routes.post("/vehicles/:id{[0-9]+}/restore", async (c) => {
+  routes.post("/vehicles/:id{[0-9]+}/restore", seesDue, async (c) => {
     if (!(await setArchived(c.env.DB, c.get("userId"), Number(c.req.param("id")), false))) return notFound(c);
     return c.redirect("/", 302);
   });

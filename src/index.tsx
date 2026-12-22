@@ -3,7 +3,6 @@ import { getCookie } from "hono/cookie";
 import { pageScript } from "./analytics";
 import type { AppEnv } from "./app-types";
 import { authRoutes, devLoginAllowed, endSession, SESSION_COOKIE } from "./auth";
-import { inBackground } from "./background";
 import { dashboardRoutes } from "./dashboard";
 import { todayKL } from "./lib/dates";
 import { verifySession } from "./session";
@@ -12,7 +11,6 @@ import { profileRoutes } from "./profile";
 import { receiptRoutes } from "./receipts";
 import type { Env } from "./env";
 import { reminderRoutes } from "./reminder-devices";
-import { markSeen } from "./reminders";
 import { scanRoutes } from "./scan";
 import { runScheduled } from "./scheduled";
 import { serviceRoutes } from "./services";
@@ -79,8 +77,6 @@ export function createApp(deps: AppDeps = {}) {
     c.set("userId", userId);
     c.set("today", todayKL(deps.now?.() ?? new Date()));
     await next();
-    // Whatever a save changed, the owner saw the Due statuses it left: a Reminder shouldn't tell them again.
-    if (c.req.method === "POST" && !c.get("accountDeleted")) await inBackground(c, markSeen(c.env.DB, userId, c.get("today")));
   });
 
   app.route("/", dashboardRoutes());
