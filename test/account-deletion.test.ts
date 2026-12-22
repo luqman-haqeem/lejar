@@ -6,6 +6,7 @@ import { createApp } from "../src/index";
 import { verifySession } from "../src/session";
 import { cookieValue, fakeGoogle, signInThroughGoogle } from "./fake-google";
 import { makeUser, postForm, sessionHeaders } from "./helpers";
+import { type OwnedTable, ownedTables } from "./owned-tables";
 
 // Account deletion (issue #42): Delete my account on Profile, confirmed by typing "delete", removes every
 // row and photo that belongs to the Owner and queues the PostHog purge.
@@ -93,22 +94,6 @@ async function idsOf(user: number) {
   };
 }
 
-/** Every table that holds an Owner's rows. A new one must be added here, and to the deletion. */
-const OWNED_TABLES = [
-  "users",
-  "vehicles",
-  "service_items",
-  "services",
-  "service_lines",
-  "odometer_readings",
-  "reminder_marks",
-  "categories",
-  "scan_usage",
-  "reminder_devices",
-  "reminder_runs",
-] as const;
-type OwnedTable = (typeof OWNED_TABLES)[number];
-
 /** How many rows in each table belong to the Owner whose vehicles and Services are `ids`. */
 async function rowsOf(user: number, ids: Awaited<ReturnType<typeof idsOf>>) {
   const own = `vehicle_id IN (${ids.vehicles})`;
@@ -180,7 +165,7 @@ describe("deleting the account", () => {
        WHERE m.type = 'table' AND c.name IN ('user_id', 'vehicle_id', 'service_id')`,
     ).all<{ name: string }>();
     const keyed = results.map((r) => r.name).filter((name) => !name.startsWith("_cf_"));
-    expect([...keyed, "users"].sort()).toEqual([...OWNED_TABLES].sort());
+    expect([...keyed, "users"].sort()).toEqual([...ownedTables].sort());
   });
 
   it("leaves no row of the Owner's in any table, and another Owner's rows untouched", async () => {

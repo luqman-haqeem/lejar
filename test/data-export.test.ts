@@ -13,7 +13,9 @@ import {
   type VehicleDetails,
 } from "../src/db";
 import { createApp } from "../src/index";
+import type { ExportData } from "../src/data-export";
 import { makeUser, sessionHeaders } from "./helpers";
+import { type ExportedTable, exportedTables } from "./owned-tables";
 
 // Data export (issue #40): Download my data on Profile gives a ZIP of everything the Owner entered.
 
@@ -225,6 +227,24 @@ describe("Data export", () => {
       "Brake fluid",
       "Coolant",
     ]);
+  });
+
+  it("carries every table the owned-tables list marks exported", async () => {
+    // Where each exported table's rows land in data.json. A table marked exported needs an entry here
+    // (the type says so), and the Owner's rows in it must show.
+    const inExport: Record<ExportedTable, (d: ExportData) => unknown[]> = {
+      vehicles: (d) => d.vehicles,
+      service_items: (d) => d.vehicles.flatMap((v) => v.schedule),
+      services: (d) => d.vehicles.flatMap((v) => v.services),
+      service_lines: (d) => d.vehicles.flatMap((v) => v.services.flatMap((s) => s.lines)),
+      odometer_readings: (d) => d.vehicles.flatMap((v) => v.odometer_readings),
+      categories: (d) => d.categories,
+    };
+    expect(Object.keys(inExport).sort()).toEqual([...exportedTables].sort());
+
+    const { user } = await ownerWithHistory();
+    const { data } = await download(user);
+    for (const table of exportedTables) expect(inExport[table](data), table).not.toEqual([]);
   });
 
   it("holds every photo data.json refers to, with its original bytes", async () => {

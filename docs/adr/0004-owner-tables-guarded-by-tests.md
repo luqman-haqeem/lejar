@@ -1,0 +1,7 @@
+# Account deletion and Data export keep their own SQL; a test-side list of owned tables is the safety net
+
+Account deletion (`src/account-deletion.ts`) deletes the Owner's rows table by table, child tables first, in one batch. Data export (`src/data-export.ts`) reads the tables it carries in one batch, in the order data.json needs. An architecture review suggested an "Owner data" module: one register of owned tables in `src`, with deletion and export built from it. We didn't do it. Deletion's order is a foreign-key constraint and export's queries are shaped by data.json, so building both from a register would mostly move their SQL behind an indirection. It would not pull complexity together.
+
+The real risk is a new table that holds an Owner's rows being missed: left behind by Account deletion, or left out of the Data export without anyone deciding to. The guard against that is `test/owned-tables.ts`. It lists every owned table, each marked exported or not (with the reason when not). The Account deletion tests check that list against the schema (any table with a `user_id`, `vehicle_id` or `service_id` column) and that deletion empties every table on it. The Data export test checks that every exported table shows in data.json, and the type system requires a check for each.
+
+Consequences: adding a table means touching the deletion SQL, the export (when it's exported) and `test/owned-tables.ts`. The tests fail until all of them agree. The list lives in `test/` because nothing in `src` reads it.
