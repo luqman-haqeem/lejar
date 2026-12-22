@@ -316,6 +316,39 @@ export async function createService(
   return inserted.results[0].id;
 }
 
+/**
+ * The vehicle's Service saved at or after `since` with the same date, km, total and lines (each line's
+ * description, cost and Schedule item, in order), if any: the same new-Service form sent twice.
+ */
+export async function recentTwin(
+  db: D1Database,
+  userId: number,
+  vehicleId: number,
+  s: Pick<ServiceInput, "date" | "odometer_km" | "total_sen" | "lines">,
+  since: string,
+): Promise<number | null> {
+  const { results: candidates } = await db
+    .prepare(
+      `SELECT s.id FROM services s JOIN vehicles v ON v.id = s.vehicle_id
+       WHERE v.user_id = ? AND s.vehicle_id = ? AND s.date = ? AND s.odometer_km IS ? AND s.total_sen = ?
+         AND s.created_at >= ?
+       ORDER BY s.id DESC`,
+    )
+    .bind(userId, vehicleId, s.date, s.odometer_km, s.total_sen, since)
+    .all<{ id: number }>();
+  const shape = (l: Pick<ServiceLine, "description" | "cost_sen" | "service_item_id">) =>
+    `${l.description}|${l.cost_sen ?? ""}|${l.service_item_id ?? ""}`;
+  const wanted = s.lines.map(shape).join("\n");
+  for (const { id } of candidates) {
+    const { results } = await db
+      .prepare("SELECT description, cost_sen, service_item_id FROM service_lines WHERE service_id = ? ORDER BY sort, id")
+      .bind(id)
+      .all<Pick<ServiceLine, "description" | "cost_sen" | "service_item_id">>();
+    if (results.map(shape).join("\n") === wanted) return id;
+  }
+  return null;
+}
+
 /** The service with its lines, or null if it doesn't exist or isn't the user's. */
 export async function getService(db: D1Database, userId: number, id: number): Promise<ServiceWithLines | null> {
   const service = await db

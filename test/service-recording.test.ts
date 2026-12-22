@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getService, listItems, listReadings, listServices, type Vehicle } from "../src/db";
 import { putReceipt } from "../src/receipts";
 import type { LineValues, ServiceFormValues, ServiceValues } from "../src/service-form";
-import { type PhotoChoice, type RecordingDeps, recordService, reviseService } from "../src/service-recording";
+import { type PhotoChoice, type RecordingDeps, recordService, reviseService, TWIN_WINDOW_MS } from "../src/service-recording";
 import { makeUser, makeVehicle } from "./helpers";
 
 const TODAY = "2026-11-18";
@@ -226,6 +226,49 @@ describe("an Odometer reading that doesn't fit", () => {
       reason: "odometer_conflict",
       errors: { odometer_km: "Odometer 39,000 km conflicts with 01/06/2026 reading of 49,000 km" },
     });
+  });
+});
+
+describe("the same new-Service form sent twice without a receipt", () => {
+  const visit = () =>
+    form({ date: "2026-03-14", odometer_km: "52000", total: "200" }, [
+      { description: "Engine oil", cost: "150" },
+      { description: "Labour", cost: "50" },
+    ]);
+
+  it("is the Service the first one saved, not a second one", async () => {
+    const { user, car } = await owner();
+    const id = await recorded(user, car, visit());
+    expect(await record(user, car, visit())).toEqual({ kind: "duplicate", serviceId: id, vehicleId: car.id });
+    expect(await listServices(env.DB, user, car.id)).toHaveLength(1);
+  });
+
+  it("saves a second Service when anything differs: a line, the km or the total", async () => {
+    const { user, car } = await owner();
+    await recorded(user, car, visit());
+    const changed = [
+      form({ date: "2026-03-14", odometer_km: "52000", total: "200" }, [{ description: "Engine oil", cost: "150" }, { description: "Labour", cost: "51" }]),
+      form({ date: "2026-03-14", odometer_km: "52001", total: "200" }, visit().lines),
+      form({ date: "2026-03-14", odometer_km: "52000", total: "201" }, visit().lines),
+    ];
+    for (const values of changed) expect(await record(user, car, values)).toMatchObject({ kind: "saved" });
+    expect(await listServices(env.DB, user, car.id)).toHaveLength(4);
+  });
+
+  it("saves a second Service once the first is over a minute old", async () => {
+    const { user, car } = await owner();
+    const id = await recorded(user, car, visit());
+    const old = new Date(Date.now() - TWIN_WINDOW_MS - 1000).toISOString();
+    await env.DB.prepare("UPDATE services SET created_at = ? WHERE id = ?").bind(old, id).run();
+    expect(await record(user, car, visit())).toMatchObject({ kind: "saved" });
+    expect(await listServices(env.DB, user, car.id)).toHaveLength(2);
+  });
+
+  it("isn't matched against another vehicle's Service", async () => {
+    const { user, car } = await owner();
+    const other = await makeVehicle(user, "car", "Axia");
+    await recorded(user, car, visit());
+    expect(await record(user, other, visit())).toMatchObject({ kind: "saved" });
   });
 });
 
