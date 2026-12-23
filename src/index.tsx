@@ -78,7 +78,7 @@ export function createApp(deps: AppDeps = {}) {
   app.use("*", async (c, next) => {
     clearUnprefixedSession(c);
     const session = await verifySession(sessionCookie(c), c.env.SESSION_SECRET);
-    // A missing or invalid cookie has nothing worth clearing. Signed out, / is the public homepage.
+    // A missing or invalid session has nothing more worth clearing. Signed out, / is the public homepage.
     if (session === null) return c.req.path === "/" ? c.html(<Home />) : c.redirect("/login", 302);
     // A validly signed cookie can outlive its session or its Owner (ADR 0003): one signed out of has an old version,
     // and a deleted Owner has none. Clear it rather than honour it.

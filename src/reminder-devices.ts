@@ -88,10 +88,14 @@ export async function countReminderDevices(db: D1Database, userId: number): Prom
 /** Far longer than any push service's endpoints. */
 const MAX_ENDPOINT = 2048;
 
-/** Whether a string is base64url, padded or not, for exactly `length` bytes. Checks the size before decoding. */
-function isKeyOf(length: number, key: unknown): key is string {
+/**
+ * Whether a string is base64url, padded or not, for exactly `length` bytes, the first of them `first` when given.
+ * Checks the size before decoding.
+ */
+function isKeyOf(length: number, key: unknown, first?: number): key is string {
   if (typeof key !== "string" || key.length > Math.ceil(length / 3) * 4 || !/^[\w-]+={0,2}$/.test(key)) return false;
-  return fromB64url(key)?.length === length;
+  const bytes = fromB64url(key);
+  return bytes?.length === length && (first === undefined || bytes.charCodeAt(0) === first);
 }
 
 /** A subscription as the browser posts it (PushSubscription.toJSON()), or null if it isn't one. */
@@ -100,8 +104,7 @@ function parseSubscription(body: unknown): { endpoint: string; p256dh: string; a
   const { endpoint, keys } = b ?? {};
   if (typeof endpoint !== "string" || endpoint.length > MAX_ENDPOINT || !isPushEndpoint(endpoint)) return null;
   // An uncompressed P-256 point (it starts with 0x04) and a 16-byte secret: RFC 8291 §3.1-3.2.
-  if (!isKeyOf(65, keys?.p256dh) || !isKeyOf(16, keys?.auth)) return null;
-  if (fromB64url(keys.p256dh)?.charCodeAt(0) !== 4) return null;
+  if (!isKeyOf(65, keys?.p256dh, 0x04) || !isKeyOf(16, keys?.auth)) return null;
   return { endpoint, p256dh: keys.p256dh, auth: keys.auth };
 }
 
