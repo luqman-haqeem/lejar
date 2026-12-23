@@ -7,7 +7,7 @@ import {
   createVehicle,
   type LineInput,
   listItems,
-  setArchived,
+  archiveVehicle,
   setBaselines,
   setVehiclePhoto,
   type VehicleDetails,
@@ -126,7 +126,7 @@ async function ownerWithHistory() {
   const kriss = await createVehicle(env.DB, user, details({ type: "motorbike", name: "Kriss" }));
   const photo = await putPhoto("vehicle-photos", user, BIKE_PHOTO, "png");
   await setVehiclePhoto(env.DB, user, kriss, photo);
-  await setArchived(env.DB, user, kriss, true);
+  await archiveVehicle(env.DB, user, kriss);
   return { user, receipt, photo };
 }
 

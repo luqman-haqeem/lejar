@@ -1,5 +1,6 @@
 import { Zip, ZipPassThrough } from "fflate";
 import { OWNER_VEHICLES, type Reading, type Service, type ServiceItem, type ServiceLine, type Vehicle } from "./db";
+import { groupBy } from "./lib/group-by";
 import { fmtKm } from "./lib/km";
 import { fmtRM } from "./lib/money";
 
@@ -65,17 +66,6 @@ export type ExportData = {
 
 const kmOrNull = (km: number | null) => (km === null ? null : fmtKm(km));
 const fileName = (key: string) => key.slice(key.lastIndexOf("/") + 1);
-
-/** Groups rows by a key, keeping their order. */
-function groupBy<T>(rows: T[], key: (row: T) => number): Map<number, T[]> {
-  const groups = new Map<number, T[]>();
-  for (const row of rows) {
-    const list = groups.get(key(row));
-    if (list) list.push(row);
-    else groups.set(key(row), [row]);
-  }
-  return groups;
-}
 
 /** Every row the export needs, all scoped to the Owner, in one round trip. */
 async function readOwnerRows(db: D1Database, userId: number) {

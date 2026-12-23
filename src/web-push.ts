@@ -75,6 +75,27 @@ export async function vapidAuth(endpoint: string, vapid: Vapid, now: Date): Prom
   return `vapid t=${header}.${claims}.${b64url(sig)}, k=${vapid.publicKey}`;
 }
 
+/**
+ * The push services browsers use: Chrome (two), Firefox, Safari and Edge. "*." stands for any subdomain. From
+ * https://github.com/pushpad/known-push-services, without its staging hosts and the retired GCM one.
+ */
+const PUSH_SERVICES = [
+  "fcm.googleapis.com",
+  "jmt17.google.com",
+  "updates.push.services.mozilla.com",
+  "*.push.services.mozilla.com",
+  "*.push.apple.com",
+  "*.notify.windows.com",
+];
+
+/** Whether an endpoint is on a browser's push service. Lejar sends nowhere else, whatever a subscription says. */
+export function isPushEndpoint(endpoint: string): boolean {
+  if (!URL.canParse(endpoint)) return false;
+  const { protocol, hostname, port } = new URL(endpoint);
+  if (protocol !== "https:" || port !== "") return false;
+  return PUSH_SERVICES.some((s) => (s.startsWith("*.") ? hostname.endsWith(s.slice(1)) : hostname === s));
+}
+
 /** A device's push subscription: where to POST, and its keys. */
 export type PushSubscriptionJSON = PushKeys & { endpoint: string };
 

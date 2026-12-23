@@ -173,8 +173,8 @@ export const OWNERS_PER_RUN = 4;
 
 /**
  * One of the morning's runs: takes owners with reminders on not yet handled today and tells each what changed, in one
- * Reminder sent to all their devices. An owner whose send fails still counts as handled today, so a broken device
- * can't use up every run; nothing was recorded as told, so tomorrow tells it again.
+ * Reminder sent to their devices. An owner whose send fails, or whose run is killed part-way, still counts as handled
+ * today, so one owner can't use up every run; nothing was recorded as told, so tomorrow tells it again.
  */
 export async function runReminders(
   db: D1Database,
@@ -191,13 +191,8 @@ export async function runReminders(
     .bind(today, ownersPerRun)
     .all<{ user_id: number }>();
   for (const { user_id } of results) {
-    try {
-      const { lines, record } = await whatToTell(db, user_id, today);
-      if (lines.length) await send(user_id, reminderMessage(lines));
-      await record();
-    } catch (err) {
-      console.error(`reminders: owner ${user_id}`, err);
-    }
+    // Before the work, not after: a run over its CPU limit is killed with nothing thrown, and would otherwise pick
+    // the same owner first every time.
     await db
       .prepare(
         `INSERT INTO reminder_runs (user_id, last_day) VALUES (?, ?)
@@ -205,5 +200,12 @@ export async function runReminders(
       )
       .bind(user_id, today)
       .run();
+    try {
+      const { lines, record } = await whatToTell(db, user_id, today);
+      if (lines.length) await send(user_id, reminderMessage(lines));
+      await record();
+    } catch (err) {
+      console.error(`reminders: owner ${user_id}`, err);
+    }
   }
 }

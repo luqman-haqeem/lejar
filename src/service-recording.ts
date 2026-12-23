@@ -12,7 +12,7 @@ import {
   updateService,
   type Vehicle,
 } from "./db";
-import { type FormErrors, isBlankRow, type Parsed, parseCount } from "./form";
+import { type FormErrors, isBlankRow, MAX_TEXT, type Parsed, parseCount } from "./form";
 import { categoryNameProblem, isCategory, itemCategory, NEW_CATEGORY } from "./lib/categories";
 import { parseDateInput } from "./lib/dates";
 import { parseRM } from "./lib/money";
@@ -20,7 +20,7 @@ import { formatPartSpec, positionsFor } from "./lib/parts";
 import type { VehicleType } from "./lib/templates";
 import { checkOdometer } from "./odometer";
 import { cleanupOrphans, deletePhoto, isOwnKey, photoProblem, putReceipt, receiptExists } from "./receipts";
-import { kmUnconfirmed, MAX_LINES, type ServiceFormValues } from "./service-form";
+import { kmUnconfirmed, MAX_LINES, MAX_NOTES, type ServiceFormValues } from "./service-form";
 
 /*
  * Service recording: saving a new Service, or an edit to one, from the service form's values. The rules
@@ -218,6 +218,8 @@ function parseServiceForm(
   // A blank km parses as none; whether the owner confirmed that is the pipeline's step after this.
   const km = parseCount(v.odometer_km, 0, 10_000_000);
   if (km === undefined) errors.odometer_km = "The odometer reading must be a whole number of km.";
+  if (v.workshop.length > MAX_TEXT) errors.workshop = `Workshop: keep it to ${MAX_TEXT} characters.`;
+  if (v.notes.length > MAX_NOTES) errors.notes = `Notes: keep them to ${MAX_NOTES} characters.`;
 
   const lines: LineInput[] = [];
   // New categories named so far, by lowercased name.
@@ -228,8 +230,12 @@ function parseServiceForm(
     const itemId = r.item === "" ? null : Number(r.item);
     const item = items.find((i) => i.id === itemId);
     const description = r.description || item?.name || "";
-    const label = description || `Line ${n + 1}`;
+    const tooLong = r.description.length > MAX_TEXT;
+    const label = tooLong ? `Line ${n + 1}` : description || `Line ${n + 1}`;
     if (!description) errors[key("description")] = `${label}: describe the work or part.`;
+    if (tooLong) errors[key("description")] = `${label}: keep the work or part to ${MAX_TEXT} characters.`;
+    if (r.brand.length > MAX_TEXT) errors[key("brand")] = `${label}: keep the brand to ${MAX_TEXT} characters.`;
+    if (r.spec.length > MAX_TEXT) errors[key("spec")] = `${label}: keep the spec to ${MAX_TEXT} characters.`;
     const cost = r.cost === "" ? null : parseRM(r.cost);
     if (r.cost !== "" && cost === null) errors[key("cost")] = `${label}: cost ${AMOUNT_HINT}`;
     const warranty = r.warranty_until === "" ? null : parseDateInput(r.warranty_until);

@@ -15,6 +15,7 @@ export const SERVICE_FIELDS = ["date", "odometer_km", "workshop", "total", "note
 // "new_category" is the name typed after choosing "New category…" as the line's category.
 export const LINE_FIELDS = ["description", "cost", "item", "brand", "spec", "position", "warranty_until", "category", "new_category"] as const;
 export const MAX_LINES = 50;
+export const MAX_NOTES = 2000;
 
 export type ServiceValues = Record<(typeof SERVICE_FIELDS)[number], string>;
 export type LineValues = Record<(typeof LINE_FIELDS)[number], string>;

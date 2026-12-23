@@ -1,8 +1,10 @@
 import type { Vehicle } from "../db";
+import type { FormErrors } from "../form";
+import { ErrorSummary, fieldId } from "./fields";
 import { BackIcon } from "./icons";
 import { Layout } from "./Layout";
 
-export function ArchivedVehicles({ vehicles }: { vehicles: Vehicle[] }) {
+export function ArchivedVehicles({ vehicles, errors = {} }: { vehicles: Vehicle[]; errors?: FormErrors }) {
   return (
     <Layout title="Archived vehicles" signedIn>
       <p class="crumb">
@@ -11,7 +13,8 @@ export function ArchivedVehicles({ vehicles }: { vehicles: Vehicle[] }) {
           Profile
         </a>
       </p>
-      <h1>Archived vehicles</h1>
+      <h1 id={fieldId("vehicles")}>Archived vehicles</h1>
+      <ErrorSummary errors={errors} />
       {vehicles.length === 0 ? (
         <p>Nothing archived.</p>
       ) : (

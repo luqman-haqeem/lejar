@@ -3,7 +3,7 @@ import { type FormErrors, isBlankRow } from "../form";
 import { encodeScanPrefill, SCAN_PREFILL_FIELD, type ScanPrefill } from "../scan-accuracy";
 import type { LineValues, ServiceFormValues } from "../service-form";
 import { PhotoCapture } from "./capture";
-import { ErrorSummary, Field, FieldError, fieldId, RepeatableRows } from "./fields";
+import { errorId, ErrorSummary, Field, FieldError, fieldId, RepeatableRows } from "./fields";
 import { receiptUrl } from "../receipts";
 import { BackIcon } from "./icons";
 import { Layout } from "./Layout";
@@ -30,7 +30,7 @@ function PartDetailsFields({
   errors: FormErrors;
   today: string;
 }) {
-  const invalid = name("position") in errors || name("warranty_until") in errors;
+  const invalid = ["brand", "spec", "position", "warranty_until"].some((f) => name(f) in errors);
   const warranty = parseDateInput(line.warranty_until);
   const summary = partSummary(
     {
@@ -396,11 +396,18 @@ export function ServiceForm({
             placeholder="Blank = sum of the lines"
             highlight={unreadFields.has("total")}
           />
-          <label class="field">
+          <label class={"notes" in errors ? "field invalid" : "field"}>
             <span>Notes</span>
-            <textarea name="notes" rows={2}>
+            <textarea
+              name="notes"
+              id={fieldId("notes")}
+              rows={2}
+              aria-invalid={"notes" in errors ? "true" : undefined}
+              aria-describedby={"notes" in errors ? errorId("notes") : undefined}
+            >
               {v.notes}
             </textarea>
+            <FieldError name="notes" errors={errors} />
           </label>
         </fieldset>
         <fieldset id={fieldId("lines")} tabindex={-1}>

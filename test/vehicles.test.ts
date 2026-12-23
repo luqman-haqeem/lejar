@@ -479,3 +479,83 @@ describe("undoing an archive", () => {
     expect(bobs).not.toContain("Alice&#39;s Axia");
   });
 });
+
+describe("an owner's twentieth vehicle", () => {
+  const FULL = "You can have at most 20 vehicles. Archive one you no longer use first.";
+
+  /** An owner with 20 vehicles on the dashboard, and their ids. */
+  async function fullOwner() {
+    const user = await makeUser();
+    const ids: number[] = [];
+    for (let n = 1; n <= 20; n++) ids.push(await addVehicle(user, { name: `Car ${n}` }));
+    return { user, ids };
+  }
+
+  it("is the last: another is refused with the form as typed, until one is archived", async () => {
+    const { user, ids } = await fullOwner();
+    const before = await schedule(ids[19]);
+
+    const res = await post("/vehicles", user, { type: "car", name: "Car 21" });
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain(FULL);
+    expect(html).toContain('value="Car 21"');
+    expect(await listVehicles(env.DB, user)).toHaveLength(20);
+    expect(await schedule(ids[19])).toEqual(before);
+
+    await post(`/vehicles/${ids[0]}/archive`, user, {});
+    expect((await post("/vehicles", user, { type: "car", name: "Car 21" })).status).toBe(302);
+  });
+
+  it("also stops an archived one being restored, until another is archived", async () => {
+    const { user, ids } = await fullOwner();
+    await post(`/vehicles/${ids[0]}/archive`, user, {});
+    await addVehicle(user, { name: "Car 21" });
+
+    const res = await post(`/vehicles/${ids[0]}/restore`, user, {});
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain(FULL);
+    expect(html).toContain(`action="/vehicles/${ids[0]}/restore"`);
+    expect((await getVehicle(env.DB, user, ids[0]))?.archived).toBe(1);
+
+    await post(`/vehicles/${ids[1]}/archive`, user, {});
+    expect((await post(`/vehicles/${ids[0]}/restore`, user, {})).status).toBe(302);
+    // Sent again, it's on the dashboard already: no error.
+    expect((await post(`/vehicles/${ids[0]}/restore`, user, {})).status).toBe(302);
+  });
+
+  it("can't be passed by adding several at once", async () => {
+    const { user, ids } = await fullOwner();
+    await post(`/vehicles/${ids[0]}/archive`, user, {});
+    const adds = await Promise.all([1, 2, 3].map((n) => post("/vehicles", user, { type: "car", name: `Extra ${n}` })));
+    expect(adds.map((r) => r.status).sort()).toEqual([302, 400, 400]);
+  });
+});
+
+describe("over-long text on a vehicle", () => {
+  const long = "x".repeat(201);
+
+  it("is refused on a new vehicle, creating nothing", async () => {
+    const user = await makeUser();
+    const res = await post("/vehicles", user, { type: "car", name: long, plate: long, make: long, model: long, insurer: long });
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    for (const label of ["Name", "Plate", "Make", "Model", "Insurer"])
+      expect(html).toContain(`${label}: keep it to 200 characters.`);
+    expect(await listVehicles(env.DB, user)).toEqual([]);
+  });
+
+  it("is refused as a schedule item's name, and 200 characters are fine", async () => {
+    const user = await makeUser();
+    const id = await addVehicle(user);
+    const form = { ...(await currentForm(id)), "item.0.name": long };
+    const res = await post(`/vehicles/${id}`, user, form);
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("Schedule item 1: keep the name to 200 characters.");
+
+    form["item.0.name"] = "x".repeat(200);
+    expect((await post(`/vehicles/${id}`, user, form)).status).toBe(302);
+    expect((await itemsOf(id))[0].name).toHaveLength(200);
+  });
+});

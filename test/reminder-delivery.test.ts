@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { createVehicle } from "../src/db";
-import { reminderSender } from "../src/reminder-devices";
+import { countReminderDevices, reminderSender } from "../src/reminder-devices";
 import { runReminders, turnOnReminders } from "../src/reminders";
 import type { Vapid } from "../src/web-push";
 import { makeUser } from "./helpers";
@@ -88,7 +88,7 @@ describe("delivering a Reminder by Web Push", () => {
   it("counts it told once any device has it, even when another couldn't be reached", async () => {
     const vapid = await vapidKeys();
     const { user } = await ownerWithRoadTaxDue("2043-01-04", "2042-12-01");
-    const unreachable = await addDevice(user, "https://down.example");
+    const unreachable = await addDevice(user, "https://updates.push.services.mozilla.com");
     const phone = await addDevice(user);
     const service = pushService();
     const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -101,5 +101,28 @@ describe("delivering a Reminder by Web Push", () => {
     const next = pushService();
     await runOn("2043-01-02", next.fetchFn, vapid);
     expect(next.pushes.map((p) => p.endpoint)).not.toContain(phone.endpoint);
+  });
+
+  it("sends nothing to a saved device that isn't on a browser's push service, and forgets it", async () => {
+    const vapid = await vapidKeys();
+    const { user } = await ownerWithRoadTaxDue("2044-01-04", "2043-12-01");
+    const elsewhere = await addDevice(user, "https://push.example");
+    const phone = await addDevice(user);
+    const { pushes, fetchFn } = pushService();
+    await runOn("2044-01-01", fetchFn, vapid);
+
+    const mine = [elsewhere.endpoint, phone.endpoint];
+    expect(pushes.map((p) => p.endpoint).filter((e) => mine.includes(e))).toEqual([phone.endpoint]);
+    expect(await countReminderDevices(env.DB, user)).toBe(1);
+  });
+
+  it("sends to at most five of an owner's devices in one run", async () => {
+    const vapid = await vapidKeys();
+    const { user } = await ownerWithRoadTaxDue("2045-01-04", "2044-12-01");
+    const devices: string[] = [];
+    for (let n = 0; n < 7; n++) devices.push((await addDevice(user)).endpoint);
+    const { pushes, fetchFn } = pushService();
+    await runOn("2045-01-01", fetchFn, vapid);
+    expect(pushes.filter((p) => devices.includes(p.endpoint))).toHaveLength(5);
   });
 });

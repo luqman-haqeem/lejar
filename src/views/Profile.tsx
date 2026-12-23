@@ -1,6 +1,7 @@
 import type { OwnCategory, Vehicle } from "../db";
 import type { FormErrors } from "../form";
 import { MAX_CATEGORY_NAME } from "../lib/categories";
+import { MAX_DEVICES } from "../reminder-devices";
 import { vehicleSummary } from "../lib/templates";
 import { errorId, ErrorSummary, FieldError, fieldId } from "./fields";
 import { ChevronIcon } from "./icons";
@@ -110,7 +111,7 @@ export const reminderDevicesText = (n: number) =>
  */
 function Reminders({ deviceCount, vapidKey }: { deviceCount: number; vapidKey: string }) {
   return (
-    <section class="sheet" id="reminders" data-reminders data-vapid-key={vapidKey} data-device-count={String(deviceCount)}>
+    <section class="sheet" id="reminders" data-reminders data-vapid-key={vapidKey} data-device-count={String(deviceCount)} data-max-devices={String(MAX_DEVICES)}>
       <h2>Reminders</h2>
       <p class="sheet-note">
         Road tax, insurance and services coming due, told once a day in the morning without opening Lejar.

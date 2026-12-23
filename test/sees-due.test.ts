@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { addReading, createService, setArchived } from "../src/db";
+import { addReading, archiveVehicle, createService, restoreVehicle } from "../src/db";
 import { createApp } from "../src/index";
 import { seesDue } from "../src/sees-due";
 import { makeUser, makeVehicle, postForm } from "./helpers";
@@ -103,7 +103,7 @@ describe("a save that can move a Due point", () => {
     [
       "restoring an archived vehicle",
       async (user, car) => {
-        await setArchived(env.DB, user, car, true);
+        await archiveVehicle(env.DB, user, car);
         return postForm(app, `/vehicles/${car}/restore`, user, {});
       },
     ],
@@ -132,7 +132,7 @@ describe("a save that can move a Due point", () => {
     const { user, car } = await ownerWithRoadTaxDue();
     const res = await postForm(app, `/vehicles/${car}/archive`, user, {});
     expect(res.status).toBe(302);
-    await setArchived(env.DB, user, car, false);
+    await restoreVehicle(env.DB, user, car);
     expect(await marks(car)).toEqual([]);
   });
 });

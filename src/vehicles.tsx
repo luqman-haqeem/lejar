@@ -6,6 +6,7 @@ import { seesDue } from "./sees-due";
 import { notFound } from "./http";
 import {
   addReading,
+  archiveVehicle,
   createVehicle,
   deleteManualReading,
   getVehicle,
@@ -15,12 +16,14 @@ import {
   listCategoryLines,
   listOwnCategoryNames,
   listServices,
-  setArchived,
+  MAX_VEHICLES,
+  restoreVehicle,
   setBaselines,
   setVehiclePhoto,
   updateVehicle,
   usedCategories,
   vehicleDueData,
+  VehiclesFull,
   type Vehicle,
   yearTotals,
 } from "./db";
@@ -45,6 +48,11 @@ const chosenPhoto = (body: Body) => (body.photo instanceof File && body.photo.si
 
 /** A form post too big to hold an acceptable photo is refused before it's read. */
 const tooLarge = (c: Context<AppEnv>) => c.html(<PhotoTooLarge />, 413);
+
+/** Shown when the owner is at the cap; the key is the heading's id on both pages that can show it. */
+const VEHICLES_FULL: FormErrors = {
+  vehicles: `You can have at most ${MAX_VEHICLES} vehicles. Archive one you no longer use first.`,
+};
 
 type PageOptions = {
   /** The odometer reading form, as typed, and its errors. */
@@ -140,7 +148,12 @@ export function vehicleRoutes() {
       return c.html(<NewVehicle values={values} odometer={odometer} errors={errors} from={from} />, 400);
 
     const userId = c.get("userId");
-    const id = await createVehicle(c.env.DB, userId, details.value);
+    const id = await createVehicle(c.env.DB, userId, details.value).catch((e: unknown) => {
+      if (e instanceof VehiclesFull) return null;
+      throw e;
+    });
+    if (id === null)
+      return c.html(<NewVehicle values={values} odometer={odometer} errors={VEHICLES_FULL} from={from} />, 400);
     if (km !== null) await addReading(c.env.DB, userId, id, c.get("today"), km);
     if (file) await setVehiclePhoto(c.env.DB, userId, id, await putVehiclePhoto(c.env.RECEIPTS, userId, file));
     await track(c, "vehicle added", { type: details.value.type });
@@ -269,12 +282,16 @@ export function vehicleRoutes() {
   });
 
   routes.post("/vehicles/:id{[0-9]+}/archive", async (c) => {
-    if (!(await setArchived(c.env.DB, c.get("userId"), Number(c.req.param("id")), true))) return notFound(c);
+    if (!(await archiveVehicle(c.env.DB, c.get("userId"), Number(c.req.param("id"))))) return notFound(c);
     return c.redirect("/", 302);
   });
 
   routes.post("/vehicles/:id{[0-9]+}/restore", seesDue, async (c) => {
-    if (!(await setArchived(c.env.DB, c.get("userId"), Number(c.req.param("id")), false))) return notFound(c);
+    const userId = c.get("userId");
+    const outcome = await restoreVehicle(c.env.DB, userId, Number(c.req.param("id")));
+    if (outcome === "not_found") return notFound(c);
+    if (outcome === "full")
+      return c.html(<ArchivedVehicles vehicles={await listArchivedVehicles(c.env.DB, userId)} errors={VEHICLES_FULL} />, 400);
     return c.redirect("/", 302);
   });
 

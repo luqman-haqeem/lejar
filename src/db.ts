@@ -1,4 +1,5 @@
 import type { LastDone } from "./lib/due";
+import { groupBy } from "./lib/group-by";
 import { TEMPLATES, type VehicleType } from "./lib/templates";
 
 // Vehicle functions take userId and filter by vehicles.user_id. Item functions take a vehicleId the
@@ -68,23 +69,38 @@ export const DETAIL_COLUMNS = [
 
 const bindDetails = (v: VehicleDetails) => DETAIL_COLUMNS.map((k) => v[k]);
 
-/** Inserts the vehicle and seeds its schedule from the template for its type. */
+/** How many vehicles an owner can have, not counting archived ones: a morning's Reminder run works through them all. */
+export const MAX_VEHICLES = 20;
+
+/** Thrown by `createVehicle`, which has added nothing, when the owner already has MAX_VEHICLES. */
+export class VehiclesFull extends Error {}
+
+/**
+ * Inserts the vehicle and seeds its schedule from the template for its type. The cap is checked in the insert
+ * itself, so vehicles added at the same moment can't both slip past it.
+ */
 export async function createVehicle(db: D1Database, userId: number, v: VehicleDetails): Promise<number> {
   // One batch (one transaction), so a vehicle never exists without its schedule. Inside it, the
-  // user's highest vehicle id is the row just inserted.
-  const insertItem = db.prepare(
-    `INSERT INTO service_items (vehicle_id, name, interval_km, interval_months, sort)
-     VALUES ((SELECT max(id) FROM vehicles WHERE user_id = ?), ?, ?, ?, ?)`,
-  );
+  // user's highest vehicle id is the row just inserted. With no row inserted (the cap), changes() is 0 and
+  // the schedule isn't either; it's one statement because changes() tells only of the statement before.
   const [inserted] = await db.batch<{ id: number }>([
     db
       .prepare(
         `INSERT INTO vehicles (user_id, ${DETAIL_COLUMNS.join(", ")}, created_at)
-         VALUES (?, ${DETAIL_COLUMNS.map(() => "?").join(", ")}, ?) RETURNING id`,
+         SELECT ?, ${DETAIL_COLUMNS.map(() => "?").join(", ")}, ?
+         WHERE (SELECT count(*) FROM vehicles WHERE user_id = ? AND archived = 0) < ? RETURNING id`,
       )
-      .bind(userId, ...bindDetails(v), new Date().toISOString()),
-    ...TEMPLATES[v.type].map((t, i) => insertItem.bind(userId, t.name, t.interval_km, t.interval_months, i)),
+      .bind(userId, ...bindDetails(v), new Date().toISOString(), userId, MAX_VEHICLES),
+    db
+      .prepare(
+        `INSERT INTO service_items (vehicle_id, name, interval_km, interval_months, sort)
+         SELECT (SELECT max(id) FROM vehicles WHERE user_id = ?), value ->> 'name', value ->> 'interval_km',
+           value ->> 'interval_months', key
+         FROM json_each(?) WHERE changes() = 1`,
+      )
+      .bind(userId, JSON.stringify(TEMPLATES[v.type])),
   ]);
+  if (inserted.results.length === 0) throw new VehiclesFull();
   return inserted.results[0].id;
 }
 
@@ -187,13 +203,23 @@ export async function countArchivedVehicles(db: D1Database, userId: number): Pro
   return row?.n ?? 0;
 }
 
-/** Hides the vehicle from the dashboard (archived) or brings it back. Returns false if it isn't the user's. */
-export async function setArchived(db: D1Database, userId: number, id: number, archived: boolean): Promise<boolean> {
-  const res = await db
-    .prepare("UPDATE vehicles SET archived = ? WHERE id = ? AND user_id = ?")
-    .bind(archived ? 1 : 0, id, userId)
-    .run();
+/** Hides the vehicle from the dashboard. Returns false if it isn't the user's. */
+export async function archiveVehicle(db: D1Database, userId: number, id: number): Promise<boolean> {
+  const res = await db.prepare("UPDATE vehicles SET archived = 1 WHERE id = ? AND user_id = ?").bind(id, userId).run();
   return res.meta.changes > 0;
+}
+
+/** Brings an archived vehicle back to the dashboard, unless the owner already has MAX_VEHICLES there ("full"). */
+export async function restoreVehicle(db: D1Database, userId: number, id: number): Promise<"restored" | "full" | "not_found"> {
+  const res = await db
+    .prepare(
+      `UPDATE vehicles SET archived = 0 WHERE id = ?1 AND user_id = ?2
+       AND (archived = 0 OR (SELECT count(*) FROM vehicles WHERE user_id = ?2 AND archived = 0) < ?3)`,
+    )
+    .bind(id, userId, MAX_VEHICLES)
+    .run();
+  if (res.meta.changes > 0) return "restored";
+  return (await getVehicle(db, userId, id)) ? "full" : "not_found";
 }
 
 // ---- Services, their lines, and odometer readings ----
@@ -665,15 +691,17 @@ export async function dashboardData(
     lastDoneQuery(db, active),
     readingsQuery(db, active),
   ]);
-  const of = <T extends { vehicle_id: number }>(rows: unknown[], vehicleId: number) =>
-    (rows as T[]).filter((r) => r.vehicle_id === vehicleId);
+  const byVehicle = <T extends { vehicle_id: number }>(rows: unknown[]) => groupBy(rows as T[], (r) => r.vehicle_id);
+  const itemsOf = byVehicle<ServiceItem>(items.results);
+  const lastDoneOf = byVehicle<LastDoneRow>(lastDone.results);
+  const readingsOf = byVehicle<Reading>(readings.results);
   return {
     archivedCount: (archived.results[0] as { n: number }).n,
     vehicles: (vehicles.results as Vehicle[]).map((vehicle) => ({
       vehicle,
-      items: of<ServiceItem>(items.results, vehicle.id),
-      lastDone: toLastDone(of<LastDoneRow>(lastDone.results, vehicle.id)),
-      readings: of<Reading>(readings.results, vehicle.id),
+      items: itemsOf.get(vehicle.id) ?? [],
+      lastDone: toLastDone(lastDoneOf.get(vehicle.id) ?? []),
+      readings: readingsOf.get(vehicle.id) ?? [],
     })),
   };
 }
