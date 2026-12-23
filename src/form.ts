@@ -7,6 +7,9 @@ export type Body = Record<string, string | File>;
 export type FormErrors = Record<string, string>;
 export type Parsed<T> = { ok: true; value: T } | { ok: false; errors: FormErrors };
 
+/** The most characters a one-line text field takes: a name, a workshop, a part's brand. */
+export const MAX_TEXT = 200;
+
 const str = (body: Body, key: string) => {
   const v = body[key];
   return typeof v === "string" ? v.trim() : "";

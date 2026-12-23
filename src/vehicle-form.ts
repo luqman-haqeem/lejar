@@ -1,5 +1,5 @@
 import { DETAIL_COLUMNS, type ItemInput, type ServiceItem, type Vehicle, type VehicleDetails } from "./db";
-import { type Body, type FormErrors, isBlankRow, optionalDate, type Parsed, parseCount, readFields, readRows, toField } from "./form";
+import { type Body, type FormErrors, isBlankRow, MAX_TEXT, optionalDate, type Parsed, parseCount, readFields, readRows, toField } from "./form";
 import type { KmReading } from "./lib/due";
 import { isVehicleType, type VehicleType } from "./lib/templates";
 import { baselineKmProblem } from "./odometer";
@@ -45,6 +45,8 @@ export function formValuesOf(v: Vehicle, items: ServiceItem[]): FormValues {
 
 export const MAX_ITEMS = 50;
 
+const TEXT_LABELS = { name: "Name", plate: "Plate", make: "Make", model: "Model", insurer: "Insurer" } as const;
+
 export function parseDetails(d: DetailValues, today: string): Parsed<VehicleDetails> {
   const errors: FormErrors = {};
   const thisYear = Number(today.slice(0, 4));
@@ -53,6 +55,8 @@ export function parseDetails(d: DetailValues, today: string): Parsed<VehicleDeta
   // A blank name falls back to the model ("Myvi"), so picking a common model is enough.
   const name = d.name || d.model;
   if (!name) errors.name = "Give the vehicle a name, or fill in its model.";
+  for (const [key, label] of Object.entries(TEXT_LABELS) as [keyof typeof TEXT_LABELS, string][])
+    if (d[key].length > MAX_TEXT) errors[key] = `${label}: keep it to ${MAX_TEXT} characters.`;
   const year = parseCount(d.year, 1900, thisYear + 1);
   if (year === undefined) errors.year = `Year must be between 1900 and ${thisYear + 1}.`;
   const roadtax = optionalDate(d.roadtax_expiry);
@@ -97,8 +101,10 @@ export function parseItems(
     if (isNew && isBlankRow(r)) return;
 
     const key = (f: string) => `item.${n}.${f}`;
-    const label = r.name || "New item";
+    const tooLong = r.name.length > MAX_TEXT;
+    const label = tooLong ? `Schedule item ${n + 1}` : r.name || "New item";
     if (!r.name) errors[key("name")] = "Each schedule item needs a name.";
+    if (tooLong) errors[key("name")] = `${label}: keep the name to ${MAX_TEXT} characters.`;
 
     const km = parseCount(r.km, 1, 1_000_000);
     if (km === undefined) errors[key("km")] = `${label}: km interval must be a whole number of km.`;

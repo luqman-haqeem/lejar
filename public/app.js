@@ -458,7 +458,8 @@ function setUpReminders(section) {
       const res = await post("/reminders/devices", sub.toJSON());
       if (!res.ok) throw new Error(`server answered ${res.status}`);
       subscription = sub;
-      count += 1;
+      // Past the limit the server dropped the oldest device for this one.
+      count = Math.min(count + 1, Number(section.dataset.maxDevices));
       show();
       status.textContent = "Reminders are on for this device.";
     } catch (err) {

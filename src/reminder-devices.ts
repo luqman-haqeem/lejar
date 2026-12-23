@@ -4,7 +4,10 @@ import { Hono } from "hono";
 import type { AppEnv } from "./app-types";
 import type { Env } from "./env";
 import { type Reminder, turnOnReminders } from "./reminders";
-import { sendPush, type Vapid, vapidAuth } from "./web-push";
+import { isPushEndpoint, sendPush, type Vapid, vapidAuth } from "./web-push";
+
+/** How many devices an owner can have reminders on for. Turning on one more replaces the oldest. */
+export const MAX_DEVICES = 5;
 
 type DeviceRow = { id: number; endpoint: string; p256dh: string; auth: string };
 
@@ -32,7 +35,8 @@ const TEST_REMINDER: Reminder = {
 export type SenderOptions = { vapid: Vapid; origin: string; fetchFn: typeof fetch; now: Date };
 
 /**
- * Sends a Reminder to every device the owner turned reminders on for. Make one per run: it signs one VAPID token per
+ * Sends a Reminder to the devices the owner turned reminders on for: the newest MAX_DEVICES, should more rows than
+ * that ever be saved, so no owner can use up a run. Make one per run: it signs one VAPID token per
  * push service for the whole run, since signing costs CPU the Free plan doesn't have to spare.
  */
 export function reminderSender(db: D1Database, { vapid, origin, fetchFn, now }: SenderOptions) {
@@ -44,13 +48,19 @@ export function reminderSender(db: D1Database, { vapid, origin, fetchFn, now }: 
   };
   return async (userId: number, reminder: Reminder): Promise<void> => {
     const { results } = await db
-      .prepare("SELECT id, endpoint, p256dh, auth FROM reminder_devices WHERE user_id = ?")
-      .bind(userId)
+      .prepare("SELECT id, endpoint, p256dh, auth FROM reminder_devices WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ?")
+      .bind(userId, MAX_DEVICES)
       .all<DeviceRow>();
     const payload = payloadOf(reminder, origin);
+    const drop = (device: DeviceRow) => db.prepare("DELETE FROM reminder_devices WHERE id = ?").bind(device.id).run();
     let delivered = false;
     const failures: string[] = [];
     for (const device of results) {
+      // Saved before endpoints were checked: it was never a browser's.
+      if (!isPushEndpoint(device.endpoint)) {
+        await drop(device);
+        continue;
+      }
       const res = await sendPush(device, payload, await authFor(device.endpoint), fetchFn).catch(
         (err: unknown) => {
           failures.push(`${new URL(device.endpoint).origin} ${err}`);
@@ -60,8 +70,7 @@ export function reminderSender(db: D1Database, { vapid, origin, fetchFn, now }: 
       if (!res) continue;
       if (res.ok) delivered = true;
       // Gone for good (unsubscribed, expired, app removed): drop it. The owner's last one going turns reminders off.
-      else if (res.status === 404 || res.status === 410)
-        await db.prepare("DELETE FROM reminder_devices WHERE id = ?").bind(device.id).run();
+      else if (res.status === 404 || res.status === 410) await drop(device);
       else failures.push(`${new URL(device.endpoint).origin} ${res.status}`);
     }
     // Once any device has it, it counts as told: telling it again would repeat it there.
@@ -79,26 +88,37 @@ export async function countReminderDevices(db: D1Database, userId: number): Prom
 function parseSubscription(body: unknown): { endpoint: string; p256dh: string; auth: string } | null {
   const b = body as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null;
   const { endpoint, keys } = b ?? {};
-  if (typeof endpoint !== "string" || !URL.canParse(endpoint) || new URL(endpoint).protocol !== "https:") return null;
+  if (typeof endpoint !== "string" || !isPushEndpoint(endpoint)) return null;
   if (typeof keys?.p256dh !== "string" || typeof keys.auth !== "string") return null;
   return { endpoint, p256dh: keys.p256dh, auth: keys.auth };
 }
 
 /**
  * Turns reminders on for a device. An owner's first device turns reminders on: what's showing today counts as seen.
- * A browser still on for another account moves to this one: signing out turns it off, but a session can also end
- * without that (signed out from another device, or expired).
+ * A browser still on for another account moves to this one, as its newest device: signing out turns it off, but a
+ * session can also end without that (signed out from another device, or expired). Past MAX_DEVICES the oldest is
+ * dropped, so a new phone never has to wait for an old one.
  */
 async function addDevice(db: D1Database, userId: number, sub: { endpoint: string; p256dh: string; auth: string }, today: string) {
   const had = await db.prepare("SELECT 1 FROM reminder_devices WHERE user_id = ? LIMIT 1").bind(userId).first();
   if (!had) await turnOnReminders(db, userId, today);
-  await db
-    .prepare(
-      `INSERT INTO reminder_devices (user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
-    )
-    .bind(userId, sub.endpoint, sub.p256dh, sub.auth, new Date().toISOString())
-    .run();
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO reminder_devices (user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
+           created_at = CASE WHEN user_id = excluded.user_id THEN created_at ELSE excluded.created_at END`,
+      )
+      .bind(userId, sub.endpoint, sub.p256dh, sub.auth, new Date().toISOString()),
+    // The device just turned on is always kept, even when it shares its created_at with others.
+    db
+      .prepare(
+        `DELETE FROM reminder_devices WHERE user_id = ?1 AND id NOT IN (
+           SELECT id FROM reminder_devices WHERE user_id = ?1
+           ORDER BY endpoint = ?2 DESC, created_at DESC, id DESC LIMIT ?3)`,
+      )
+      .bind(userId, sub.endpoint, MAX_DEVICES),
+  ]);
 }
 
 /** The statement that turns reminders off for one of the owner's devices. An endpoint that isn't theirs is left alone. */
@@ -130,7 +150,7 @@ export function reminderRoutes(pushFetch: typeof fetch = fetch) {
     )
       .bind(c.get("userId"), typeof body?.endpoint === "string" ? body.endpoint : "")
       .first<DeviceRow>();
-    if (!device) return c.text("Reminders aren't on for this device", 404);
+    if (!device || !isPushEndpoint(device.endpoint)) return c.text("Reminders aren't on for this device", 404);
     const vapid = vapidOf(c.env);
     const auth = await vapidAuth(device.endpoint, vapid, new Date());
     const res = await sendPush(device, payloadOf(TEST_REMINDER, c.env.APP_ORIGIN), auth, pushFetch);

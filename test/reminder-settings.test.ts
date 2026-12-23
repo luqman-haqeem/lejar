@@ -70,6 +70,61 @@ describe("turning reminders on for a device", () => {
   });
 });
 
+describe("which push services a device can use", () => {
+  const turnOn = async (endpoint: string) => {
+    const device = { ...(await newDevice()), endpoint };
+    return (await postJson(appOn("2049-12-20"), "/reminders/devices", await makeUser(), subscription(device))).status;
+  };
+
+  it.each([
+    "https://fcm.googleapis.com/fcm/send/abc",
+    "https://jmt17.google.com/fcm/send/abc",
+    "https://updates.push.services.mozilla.com/wpush/v2/abc",
+    "https://web.push.apple.com/abc",
+    "https://wns2-sg2p.notify.windows.com/w/?token=abc",
+  ])("accepts a browser's: %s", async (endpoint) => {
+    expect(await turnOn(endpoint)).toBe(204);
+  });
+
+  it.each([
+    "https://example.com/push",
+    "http://fcm.googleapis.com/fcm/send/abc",
+    "https://fcm.googleapis.com.example.com/abc",
+    "https://evilnotify.windows.com/abc",
+    "https://fcm.googleapis.com@example.com/abc",
+    "https://fcm.googleapis.com:8443/abc",
+  ])("refuses anything else: %s", async (endpoint) => {
+    expect(await turnOn(endpoint)).toBe(400);
+  });
+});
+
+describe("turning reminders on for a sixth device", () => {
+  it("replaces the one turned on longest ago", async () => {
+    const user = await makeUser();
+    await addCar(user, "2054-01-10");
+    const app = appOn("2053-12-01");
+    const devices = await Promise.all(Array.from({ length: 6 }, () => newDevice()));
+    for (const d of devices) await postJson(app, "/reminders/devices", user, subscription(d));
+
+    const told = ["Myvi: road tax expires in 3 days"];
+    expect(await remindersOn("2054-01-07", ...devices)).toEqual([[], told, told, told, told, told]);
+  });
+
+  it("keeps the browser just moved over from another account, however long ago that account turned it on", async () => {
+    const [before, now] = [await makeUser(), await makeUser()];
+    await addCar(now, "2055-01-10");
+    const app = appOn("2054-12-01");
+    const shared = await newDevice();
+    await postJson(app, "/reminders/devices", before, subscription(shared));
+    const own = await Promise.all(Array.from({ length: 5 }, () => newDevice()));
+    for (const d of own) await postJson(app, "/reminders/devices", now, subscription(d));
+    await postJson(app, "/reminders/devices", now, subscription(shared));
+
+    const told = ["Myvi: road tax expires in 3 days"];
+    expect(await remindersOn("2055-01-07", shared, ...own)).toEqual([told, [], told, told, told, told]);
+  });
+});
+
 describe("turning reminders off for a device", () => {
   it("stops its Reminders, and only the owner's own device can be turned off", async () => {
     const me = await makeUser();

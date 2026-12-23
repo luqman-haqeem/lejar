@@ -65,7 +65,7 @@ A Renewal's final reminder point, 3 days before it lapses. Schedule items have n
 _Avoid_: Final warning
 
 **Reminder**:
-The one message a day an owner receives, without opening Lejar, listing what entered Due soon, became Overdue or reached its Last call since the last one. It goes to every device the owner turned reminders on for. Each status is told once per Due point, and only when it changed out of the owner's sight: one already showing when reminders were turned on, or when the Due point was set, is not told. Archived vehicles and Unknown items never appear.
+The one message a day an owner receives, without opening Lejar, listing what entered Due soon, became Overdue or reached its Last call since the last one. It goes to every device the owner turned reminders on for, up to five: turning on a sixth replaces the oldest. Each status is told once per Due point, and only when it changed out of the owner's sight: one already showing when reminders were turned on, or when the Due point was set, is not told. Archived vehicles and Unknown items never appear.
 _Avoid_: Notification, alert, push
 
 ### Owner and their data

@@ -18,7 +18,7 @@ export async function vapidKeys(): Promise<Vapid> {
 export type Device = { endpoint: string; p256dh: string; auth: string; privateKey: CryptoKey; authSecret: Uint8Array };
 
 /** A browser's fresh push subscription, not yet saved anywhere. */
-export async function newDevice(origin = "https://push.example"): Promise<Device> {
+export async function newDevice(origin = "https://fcm.googleapis.com"): Promise<Device> {
   const pair = (await crypto.subtle.generateKey(P256_ECDH, true, ["deriveBits"])) as CryptoKeyPair;
   const authSecret = crypto.getRandomValues(new Uint8Array(16));
   const device = {
@@ -32,7 +32,7 @@ export async function newDevice(origin = "https://push.example"): Promise<Device
 }
 
 /** A device the owner already turned reminders on for. */
-export async function addDevice(userId: number, origin = "https://push.example"): Promise<Device> {
+export async function addDevice(userId: number, origin = "https://fcm.googleapis.com"): Promise<Device> {
   const device = await newDevice(origin);
   await env.DB.prepare(
     "INSERT INTO reminder_devices (user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)",

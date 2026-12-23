@@ -132,6 +132,7 @@ describe("the privacy page", () => {
     ["Cloudflare", "hosted on Cloudflare", "dihoskan di Cloudflare"],
     ["separate from Simpan Resit", "separate from Simpan Resit", "berasingan daripada Simpan Resit"],
     ["PostHog, in the US", "PostHog, in the United States", "PostHog, di Amerika Syarikat"],
+    ["a sixth device replaces the oldest", "more than 5 devices (the one added longest ago is removed)", "lebih daripada 5 peranti (peranti yang paling lama ditambah akan dikeluarkan)"],
     ["what's stored for Reminders", "the push address of that device, the encryption keys", "alamat tolak (push address) peranti tersebut, kunci penyulitan"],
     ["who carries Reminders", "push service operated by the maker of your browser, such as Apple or Google", "dikendalikan oleh pembuat pelayar anda, seperti Apple atau Google"],
     ["deleting the account and keeping a copy", "by using Delete my account on your Profile", "menggunakan Delete my account pada halaman Profile anda"],

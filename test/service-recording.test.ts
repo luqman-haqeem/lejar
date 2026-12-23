@@ -142,6 +142,30 @@ describe("recording a Service", () => {
     expect(await listServices(env.DB, user, car.id)).toEqual([]);
   });
 
+  it("rejects over-long text, saving nothing, and takes text right at the limit", async () => {
+    const { user, car } = await owner();
+    const visit = (short: string, notes: string) =>
+      form({ date: "2026-03-14", odometer_km: "50000", total: "85", workshop: short, notes }, [
+        { description: short, brand: short, spec: short },
+      ]);
+
+    expect(await record(user, car, visit("x".repeat(201), "n".repeat(2001)))).toEqual({
+      kind: "rejected",
+      reason: "invalid",
+      receiptKey: null,
+      errors: {
+        workshop: "Workshop: keep it to 200 characters.",
+        notes: "Notes: keep them to 2000 characters.",
+        "line.0.description": "Line 1: keep the work or part to 200 characters.",
+        "line.0.brand": "Line 1: keep the brand to 200 characters.",
+        "line.0.spec": "Line 1: keep the spec to 200 characters.",
+      },
+    });
+    expect(await listServices(env.DB, user, car.id)).toEqual([]);
+
+    await recorded(user, car, visit("x".repeat(200), "n".repeat(2000)));
+  });
+
   it("is not found when a line resets another vehicle's Schedule item, saving nothing", async () => {
     const { items: alicesItems } = await owner();
     const { user: bob, car: bobsCar } = await owner();

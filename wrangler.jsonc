@@ -4,7 +4,9 @@
 	"main": "src/index.tsx",
 	"compatibility_date": "2026-11-01",
 	"compatibility_flags": [
-		"nodejs_compat"
+		"nodejs_compat",
+		// A fetch to an address on our own zone goes in by the front door, as anyone else's would.
+		"global_fetch_strictly_public"
 	],
 	// Lejar is served at lejar.simpanresit.com, a custom domain added in the Cloudflare dashboard (not here, so the
 	// deploy token needs no rights on that zone). The old workers.dev address stays on only to redirect there
