@@ -1,5 +1,4 @@
 import { env } from "cloudflare:workers";
-import { SESSION_COOKIE } from "../src/auth";
 import { signSession } from "../src/session";
 import { createVehicle, getVehicle, listItems, type Vehicle } from "../src/db";
 import type { VehicleType } from "../src/lib/templates";
@@ -19,12 +18,13 @@ export async function makeVehicle(userId: number, type: VehicleType = "car", nam
 
 /**
  * Request headers as if the given user had just signed in (a deleted one gets the cookie they'd have kept), sent from
- * one of Lejar's own pages (POSTs need that).
+ * one of Lejar's own pages (POSTs need that). The cookie has the name used on localhost, where app.request("/path")
+ * goes; pass `deployed` for a request to any other host.
  */
-export async function sessionHeaders(userId: number): Promise<Record<string, string>> {
+export async function sessionHeaders(userId: number, { deployed = false } = {}): Promise<Record<string, string>> {
   const version = (await getSessionVersion(env.DB, userId)) ?? 0;
   return {
-    cookie: `${SESSION_COOKIE}=${await signSession({ userId, version }, env.SESSION_SECRET)}`,
+    cookie: `${deployed ? "__Host-lejar_session" : "lejar_session"}=${await signSession({ userId, version }, env.SESSION_SECRET)}`,
     origin: env.APP_ORIGIN,
   };
 }

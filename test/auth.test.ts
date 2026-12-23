@@ -4,7 +4,7 @@ import { createApp } from "../src/index";
 import { b64url } from "../src/encoding";
 import { hmac, verifySession } from "../src/session";
 import { cookieValue, fakeGoogle, signInThroughGoogle } from "./fake-google";
-import { makeUser } from "./helpers";
+import { makeUser, sessionHeaders } from "./helpers";
 
 const app = createApp();
 
@@ -52,9 +52,12 @@ describe("starting Google sign-in", () => {
     expect(url.searchParams.get("state")).toMatch(/^[A-Za-z0-9_-]{20,}$/);
 
     const setCookie = res.headers.get("set-cookie")!;
-    expect(setCookie).toMatch(/^lejar_oauth=/);
+    expect(setCookie).toMatch(/^__Host-lejar_oauth=/);
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("Max-Age=600");
+    expect(setCookie).toMatch(/; Path=\/(;|$)/);
+    expect(setCookie).toContain("Secure");
+    expect(setCookie).not.toContain("Domain");
   });
 
   it("uses a fresh state each time", async () => {
@@ -73,14 +76,17 @@ describe("returning from Google", () => {
 
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/");
-    const sessionHeader = res.headers.getSetCookie().find((c) => c.startsWith("lejar_session="))!;
+    const sessionHeader = res.headers.getSetCookie().find((c) => c.startsWith("__Host-lejar_session="))!;
     expect(sessionHeader).toContain("HttpOnly");
     expect(sessionHeader).toContain("Secure");
+    expect(sessionHeader).toContain("SameSite=Lax");
+    expect(sessionHeader).toMatch(/; Path=\/(;|$)/);
+    expect(sessionHeader).not.toContain("Domain");
     expect(sessionHeader).toContain(`Max-Age=${30 * 24 * 60 * 60}`);
 
     const dashboard = await app.request(
-      "/",
-      { headers: { cookie: `lejar_session=${cookieValue(res, "lejar_session")}` } },
+      "https://kereta.test/",
+      { headers: { cookie: `__Host-lejar_session=${cookieValue(res, "__Host-lejar_session")}` } },
       env,
     );
     expect(dashboard.status).toBe(200);
@@ -97,9 +103,9 @@ describe("returning from Google", () => {
       createApp({ fetchFn: fakeGoogle({ sub: "sub-someone-else", email: "x@example.com", email_verified: true }) }),
     );
 
-    const id1 = (await verifySession(cookieValue(first, "lejar_session"), env.SESSION_SECRET))?.userId;
-    const id2 = (await verifySession(cookieValue(second, "lejar_session"), env.SESSION_SECRET))?.userId;
-    const id3 = (await verifySession(cookieValue(other, "lejar_session"), env.SESSION_SECRET))?.userId;
+    const id1 = (await verifySession(cookieValue(first, "__Host-lejar_session"), env.SESSION_SECRET))?.userId;
+    const id2 = (await verifySession(cookieValue(second, "__Host-lejar_session"), env.SESSION_SECRET))?.userId;
+    const id3 = (await verifySession(cookieValue(other, "__Host-lejar_session"), env.SESSION_SECRET))?.userId;
     expect(id1).toBeDefined();
     expect(id2).toBe(id1);
     expect(id3).not.toBe(id1);
@@ -118,7 +124,7 @@ describe("refusing to sign in", () => {
 
     expect(res.status).toBe(403);
     expect(await res.text()).toContain("Not authorised");
-    expect(cookieValue(res, "lejar_session")).toBeUndefined();
+    expect(cookieValue(res, "__Host-lejar_session")).toBeUndefined();
     const row = await env.DB.prepare("SELECT id FROM users WHERE google_sub = ?").bind("sub-unverified").first();
     expect(row).toBeNull();
   });
@@ -126,20 +132,20 @@ describe("refusing to sign in", () => {
   it("rejects a state that does not match the one we issued", async () => {
     const res = await signInThroughGoogle(createApp({ fetchFn: fakeGoogle(verified) }), { state: "attacker-state" });
     expect(res.status).toBe(400);
-    expect(cookieValue(res, "lejar_session")).toBeUndefined();
+    expect(cookieValue(res, "__Host-lejar_session")).toBeUndefined();
   });
 
   it("rejects a callback that arrives without our sign-in cookie", async () => {
     const res = await signInThroughGoogle(createApp({ fetchFn: fakeGoogle(verified) }), { withOauthCookie: false });
     expect(res.status).toBe(400);
-    expect(cookieValue(res, "lejar_session")).toBeUndefined();
+    expect(cookieValue(res, "__Host-lejar_session")).toBeUndefined();
   });
 
   it("shows sign-in again with an error when Google refuses the code", async () => {
     const res = await signInThroughGoogle(createApp({ fetchFn: fakeGoogle(verified) }), { code: "expired-code" });
     expect(res.status).toBe(400);
     expect(await res.text()).toContain("Sign in with Google");
-    expect(cookieValue(res, "lejar_session")).toBeUndefined();
+    expect(cookieValue(res, "__Host-lejar_session")).toBeUndefined();
   });
 });
 
@@ -162,11 +168,11 @@ describe("edge cases on the way back from Google", () => {
       env,
     );
 
-    const secureOf = (res: Response) =>
-      res.headers.getSetCookie().find((c) => c.startsWith("lejar_session="))!.includes("Secure");
+    const sessionCookie = (res: Response) => res.headers.getSetCookie().find((c) => c.includes("lejar_session="))!;
     expect(local.status).toBe(302);
-    expect(secureOf(https)).toBe(true);
-    expect(secureOf(local)).toBe(false);
+    expect(sessionCookie(https)).toContain("Secure");
+    expect(sessionCookie(local)).toMatch(/^lejar_session=/);
+    expect(sessionCookie(local)).not.toContain("Secure");
   });
 });
 
@@ -174,10 +180,10 @@ describe("signing out", () => {
   const account = (sub: string) => createApp({ fetchFn: fakeGoogle({ sub, email: `${sub}@example.com`, email_verified: true }) });
   /** Signs in through Google and returns the headers that browser would send from then on. */
   const signIn = async (app: ReturnType<typeof createApp>) => ({
-    cookie: `lejar_session=${cookieValue(await signInThroughGoogle(app), "lejar_session")}`,
+    cookie: `__Host-lejar_session=${cookieValue(await signInThroughGoogle(app), "__Host-lejar_session")}`,
   });
-  const profile = (headers: Record<string, string>) => app.request("/profile", { headers }, env);
-  const signOut = (headers: Record<string, string>) => app.request("/logout", { method: "POST", headers: { ...headers, origin: env.APP_ORIGIN } }, env);
+  const profile = (headers: Record<string, string>) => app.request("https://kereta.test/profile", { headers }, env);
+  const signOut = (headers: Record<string, string>) => app.request("https://kereta.test/logout", { method: "POST", headers: { ...headers, origin: env.APP_ORIGIN } }, env);
 
   it("ends the session itself, so a kept copy of its cookie no longer works", async () => {
     const headers = await signIn(account("sub-signs-out"));
@@ -215,11 +221,33 @@ describe("signing out", () => {
 
   it("honours a cookie from before sessions had versions until its Owner signs out", async () => {
     const payload = b64url(`${await makeUser()}|${Date.now() + 60_000}`);
-    const headers = { cookie: `lejar_session=${payload}.${b64url(await hmac(env.SESSION_SECRET, payload))}` };
+    const headers = { cookie: `__Host-lejar_session=${payload}.${b64url(await hmac(env.SESSION_SECRET, payload))}` };
     expect((await profile(headers)).status).toBe(200);
 
     await signOut(headers);
 
     expect((await profile(headers)).status).toBe(302);
+  });
+});
+
+describe("a session cookie without the __Host- prefix, which any host under the same domain could have set", () => {
+  const plain = async () => (await sessionHeaders(await makeUser())).cookie!;
+
+  // Over http too: a deployed host answers there, and must not honour the name local dev uses.
+  it.each(["https://lejar.example", "http://lejar.example"])("is not a sign-in on %s, and is cleared", async (origin) => {
+    const res = await app.request(`${origin}/profile`, { headers: { cookie: await plain() } }, env);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/login");
+    const cleared = res.headers.getSetCookie().find((c) => c.startsWith("lejar_session="))!;
+    expect(cleared).toContain("Max-Age=0");
+  });
+
+  it("doesn't get in the way of the real one", async () => {
+    const real = (await sessionHeaders(await makeUser("real@example.com"), { deployed: true })).cookie!;
+    for (const cookie of [`${await plain()}; ${real}`, `${real}; ${await plain()}`]) {
+      const res = await app.request("https://lejar.example/profile", { headers: { cookie } }, env);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain("Signed in as real@example.com");
+    }
   });
 });

@@ -5,12 +5,12 @@ import type { AppEnv } from "./app-types";
 import { b64url, randomToken } from "./encoding";
 import { type Session, SESSION_TTL_MS, signSession } from "./session";
 import { track } from "./analytics";
-import { removeDevice } from "./reminder-devices";
+import { removeAllDevices } from "./reminder-devices";
 import { endAllSessions, signInUser } from "./users";
 import { Login } from "./views/Login";
 
-export const SESSION_COOKIE = "lejar_session";
-export const OAUTH_COOKIE = "lejar_oauth";
+const SESSION_COOKIE = "lejar_session";
+const OAUTH_COOKIE = "lejar_oauth";
 
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -88,22 +88,42 @@ function googleClient(c: Context<AppEnv>): GoogleClient {
   };
 }
 
-// Secure everywhere except plain-http local dev, where Safari would drop a Secure cookie.
-function cookieOptions(c: Context<AppEnv>, path: string) {
-  return { httpOnly: true, secure: new URL(c.req.url).protocol === "https:", sameSite: "Lax", path } as const;
+/**
+ * True on plain-http local dev, where Safari would drop a Secure cookie. A deployed host never counts, even when
+ * asked over http.
+ */
+const isPlainLocal = (c: Context<AppEnv>) => isLocal(c) && new URL(c.req.url).protocol === "http:";
+
+/**
+ * The name a cookie goes by. Browsers only take a __Host- cookie from the host it's for, so nothing else under the
+ * same domain can plant one of ours. The prefix needs Secure, so plain-http local dev goes without.
+ */
+const cookieName = (c: Context<AppEnv>, name: string) => (isPlainLocal(c) ? name : `__Host-${name}`);
+
+// __Host- also requires Path=/ and no Domain.
+function cookieOptions(c: Context<AppEnv>) {
+  return { httpOnly: true, secure: !isPlainLocal(c), sameSite: "Lax", path: "/" } as const;
+}
+
+/** The session cookie this browser sent, if any. Not yet verified. */
+export const sessionCookie = (c: Context<AppEnv>): string | undefined => getCookie(c, cookieName(c, SESSION_COOKIE));
+
+/** Clears a session cookie left from before the __Host- prefix. It's never read: another host could have set it. */
+export function clearUnprefixedSession(c: Context<AppEnv>): void {
+  if (!isPlainLocal(c) && getCookie(c, SESSION_COOKIE) !== undefined) deleteCookie(c, SESSION_COOKIE, cookieOptions(c));
 }
 
 /** Signs this browser in: sets the session cookie on this response. */
 async function startSession(c: Context<AppEnv>, session: Session): Promise<void> {
-  setCookie(c, SESSION_COOKIE, await signSession(session, c.env.SESSION_SECRET), {
-    ...cookieOptions(c, "/"),
+  setCookie(c, cookieName(c, SESSION_COOKIE), await signSession(session, c.env.SESSION_SECRET), {
+    ...cookieOptions(c),
     maxAge: SESSION_TTL_MS / 1000,
   });
 }
 
 /** Clears the session cookie on this response. */
 export function clearSession(c: Context<AppEnv>): void {
-  deleteCookie(c, SESSION_COOKIE, cookieOptions(c, "/"));
+  deleteCookie(c, cookieName(c, SESSION_COOKIE), cookieOptions(c));
 }
 
 /** Clears the session cookie and sends the browser to sign-in. The session itself is left as it is. */
@@ -117,7 +137,7 @@ export function authRoutes(fetchFn: typeof fetch = fetch) {
 
   routes.get("/auth/google", async (c) => {
     const pending = { state: randomToken(), verifier: randomToken() };
-    setCookie(c, OAUTH_COOKIE, encodePending(pending), { ...cookieOptions(c, "/auth"), maxAge: 600 });
+    setCookie(c, cookieName(c, OAUTH_COOKIE), encodePending(pending), { ...cookieOptions(c), maxAge: 600 });
 
     const client = googleClient(c);
     const url = new URL(GOOGLE_AUTH_URL);
@@ -135,8 +155,8 @@ export function authRoutes(fetchFn: typeof fetch = fetch) {
   });
 
   routes.get("/auth/google/callback", async (c) => {
-    const pending = decodePending(getCookie(c, OAUTH_COOKIE));
-    deleteCookie(c, OAUTH_COOKIE, cookieOptions(c, "/auth"));
+    const pending = decodePending(getCookie(c, cookieName(c, OAUTH_COOKIE)));
+    deleteCookie(c, cookieName(c, OAUTH_COOKIE), cookieOptions(c));
 
     if (c.req.query("error")) {
       return c.html(<Login error="Sign-in was cancelled." />, 400);
@@ -177,13 +197,10 @@ export function authRoutes(fetchFn: typeof fetch = fetch) {
 export function signOutRoutes() {
   const routes = new Hono<AppEnv>();
 
-  // `endpoint` is this browser's push subscription, when reminders are on here: they stop with the session.
+  // Reminders stop with the sessions, on every device: an ended session must not go on showing what's due.
   routes.post("/logout", async (c) => {
-    const { endpoint } = await c.req.parseBody();
     const userId = c.get("userId");
-    const writes = [endAllSessions(c.env.DB, userId)];
-    if (typeof endpoint === "string" && endpoint) writes.push(removeDevice(c.env.DB, userId, endpoint));
-    await c.env.DB.batch(writes);
+    await c.env.DB.batch([endAllSessions(c.env.DB, userId), removeAllDevices(c.env.DB, userId)]);
     return leaveSession(c);
   });
 

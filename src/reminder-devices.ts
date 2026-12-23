@@ -2,6 +2,7 @@
 
 import { Hono } from "hono";
 import type { AppEnv } from "./app-types";
+import { fromB64url } from "./encoding";
 import type { Env } from "./env";
 import { type Reminder, turnOnReminders } from "./reminders";
 import { isPushEndpoint, sendPush, type Vapid, vapidAuth } from "./web-push";
@@ -84,20 +85,31 @@ export async function countReminderDevices(db: D1Database, userId: number): Prom
   return row?.n ?? 0;
 }
 
+/** Far longer than any push service's endpoints. */
+const MAX_ENDPOINT = 2048;
+
+/** Whether a string is base64url, padded or not, for exactly `length` bytes. Checks the size before decoding. */
+function isKeyOf(length: number, key: unknown): key is string {
+  if (typeof key !== "string" || key.length > Math.ceil(length / 3) * 4 || !/^[\w-]+={0,2}$/.test(key)) return false;
+  return fromB64url(key)?.length === length;
+}
+
 /** A subscription as the browser posts it (PushSubscription.toJSON()), or null if it isn't one. */
 function parseSubscription(body: unknown): { endpoint: string; p256dh: string; auth: string } | null {
   const b = body as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null;
   const { endpoint, keys } = b ?? {};
-  if (typeof endpoint !== "string" || !isPushEndpoint(endpoint)) return null;
-  if (typeof keys?.p256dh !== "string" || typeof keys.auth !== "string") return null;
+  if (typeof endpoint !== "string" || endpoint.length > MAX_ENDPOINT || !isPushEndpoint(endpoint)) return null;
+  // An uncompressed P-256 point (it starts with 0x04) and a 16-byte secret: RFC 8291 §3.1-3.2.
+  if (!isKeyOf(65, keys?.p256dh) || !isKeyOf(16, keys?.auth)) return null;
+  if (fromB64url(keys.p256dh)?.charCodeAt(0) !== 4) return null;
   return { endpoint, p256dh: keys.p256dh, auth: keys.auth };
 }
 
 /**
  * Turns reminders on for a device. An owner's first device turns reminders on: what's showing today counts as seen.
- * A browser still on for another account moves to this one, as its newest device: signing out turns it off, but a
- * session can also end without that (signed out from another device, or expired). Past MAX_DEVICES the oldest is
- * dropped, so a new phone never has to wait for an old one.
+ * A browser still on for another account moves to this one, as its newest device: signing out turns every device off,
+ * but a session that only expires leaves its device on. Past MAX_DEVICES the oldest is dropped, so a new phone never
+ * has to wait for an old one.
  */
 async function addDevice(db: D1Database, userId: number, sub: { endpoint: string; p256dh: string; auth: string }, today: string) {
   const had = await db.prepare("SELECT 1 FROM reminder_devices WHERE user_id = ? LIMIT 1").bind(userId).first();
@@ -124,6 +136,10 @@ async function addDevice(db: D1Database, userId: number, sub: { endpoint: string
 /** The statement that turns reminders off for one of the owner's devices. An endpoint that isn't theirs is left alone. */
 export const removeDevice = (db: D1Database, userId: number, endpoint: string): D1PreparedStatement =>
   db.prepare("DELETE FROM reminder_devices WHERE user_id = ? AND endpoint = ?").bind(userId, endpoint);
+
+/** The statement that turns reminders off on all of the owner's devices. */
+export const removeAllDevices = (db: D1Database, userId: number): D1PreparedStatement =>
+  db.prepare("DELETE FROM reminder_devices WHERE user_id = ?").bind(userId);
 
 export function reminderRoutes(pushFetch: typeof fetch = fetch) {
   const routes = new Hono<AppEnv>();

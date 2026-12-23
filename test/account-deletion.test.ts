@@ -310,7 +310,7 @@ describe("after the deletion", () => {
     const google = { sub: `sub-${crypto.randomUUID()}`, email: "returning@example.com", email_verified: true };
     const signingIn = createApp({ fetchFn: fakeGoogle(google) });
     const signIn = async () =>
-      (await verifySession(cookieValue(await signInThroughGoogle(signingIn), "lejar_session"), env.SESSION_SECRET))!.userId;
+      (await verifySession(cookieValue(await signInThroughGoogle(signingIn), "__Host-lejar_session"), env.SESSION_SECRET))!.userId;
 
     const first = await signIn();
     await createVehicle(env.DB, first, {
