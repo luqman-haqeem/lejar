@@ -1,4 +1,4 @@
-# Scans are counted per Google account, and the count outlasts Account deletion by at most a day
+# Scans are counted per Google account, and the count outlasts Account deletion until the next morning
 
 The daily scan caps bound a paid API's bill, so a scan that was made has to stay counted for the rest of its Malaysia day. An Owner's user id can't carry that count: Account deletion removes the user, and signing in again starts a new Owner with a new id (ADR 0003). So scans are counted in `scan_quota` under `account_key`, an HMAC of the Google `sub` under the `SCAN_QUOTA_KEY` secret, and Account deletion leaves that table alone. Both caps read it: the per-user cap reads the account's row, the global cap sums the day's rows.
 

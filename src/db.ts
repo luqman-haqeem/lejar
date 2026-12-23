@@ -723,7 +723,7 @@ export async function referencedPhotoKeys(db: D1Database, keys: string[]): Promi
 // Counted per Google account, under `scanAccountKey` (ADR 0005).
 
 /**
- * Counts one scan for the account on `today` if they're under `perUser` and everyone together is under
+ * Counts one scan for the account on `today` if it's under `perUser` and everyone together is under
  * `global`. One statement, so it's atomic: simultaneous scans can't both slip past a limit. The
  * SELECT's WHERE guards the overall limit (no row is proposed once it's reached); the upsert's WHERE
  * guards the account's own.
