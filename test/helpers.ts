@@ -17,9 +17,12 @@ export async function makeVehicle(userId: number, type: VehicleType = "car", nam
   return (await getVehicle(env.DB, userId, id))!;
 }
 
-/** Request headers carrying a valid session for the given user. */
+/** Request headers carrying a valid session for the given user, sent from one of Lejar's own pages (POSTs need that). */
 export async function sessionHeaders(userId: number): Promise<Record<string, string>> {
-  return { cookie: `${SESSION_COOKIE}=${await signSession(userId, env.SESSION_SECRET)}` };
+  return {
+    cookie: `${SESSION_COOKIE}=${await signSession(userId, env.SESSION_SECRET)}`,
+    origin: env.APP_ORIGIN,
+  };
 }
 
 /** POSTs urlencoded form fields as the given user. */

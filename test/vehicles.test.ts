@@ -340,7 +340,11 @@ describe("someone else's vehicle", () => {
 
 describe("signed out", () => {
   it("can't add a vehicle", async () => {
-    const res = await app.request("/vehicles", { method: "POST", body: new URLSearchParams({ name: "x" }) }, env);
+    const res = await app.request(
+      "/vehicles",
+      { method: "POST", headers: { origin: env.APP_ORIGIN }, body: new URLSearchParams({ name: "x" }) },
+      env,
+    );
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/login");
   });
