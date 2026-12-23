@@ -3,9 +3,10 @@ import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { AppEnv } from "./app-types";
 import { b64url, randomToken } from "./encoding";
-import { SESSION_TTL_MS, signSession } from "./session";
+import { type Session, SESSION_TTL_MS, signSession } from "./session";
 import { track } from "./analytics";
-import { signInUser, upsertUser } from "./users";
+import { removeDevice } from "./reminder-devices";
+import { endAllSessions, signInUser } from "./users";
 import { Login } from "./views/Login";
 
 export const SESSION_COOKIE = "lejar_session";
@@ -92,13 +93,21 @@ function cookieOptions(c: Context<AppEnv>, path: string) {
   return { httpOnly: true, secure: new URL(c.req.url).protocol === "https:", sameSite: "Lax", path } as const;
 }
 
+/** Signs this browser in: sets the session cookie on this response. */
+async function startSession(c: Context<AppEnv>, session: Session): Promise<void> {
+  setCookie(c, SESSION_COOKIE, await signSession(session, c.env.SESSION_SECRET), {
+    ...cookieOptions(c, "/"),
+    maxAge: SESSION_TTL_MS / 1000,
+  });
+}
+
 /** Clears the session cookie on this response. */
 export function clearSession(c: Context<AppEnv>): void {
   deleteCookie(c, SESSION_COOKIE, cookieOptions(c, "/"));
 }
 
-/** Clears the session cookie and sends the browser to sign-in. */
-export function endSession(c: Context<AppEnv>): Response {
+/** Clears the session cookie and sends the browser to sign-in. The session itself is left as it is. */
+export function leaveSession(c: Context<AppEnv>): Response {
   clearSession(c);
   return c.redirect("/login", 302);
 }
@@ -147,27 +156,36 @@ export function authRoutes(fetchFn: typeof fetch = fetch) {
       return c.html(<Login error="Not authorised: your Google email isn't verified." />, 403);
     }
 
-    const { id: userId, created } = await signInUser(c.env.DB, identity.sub, identity.email);
+    const { id: userId, created, sessionVersion } = await signInUser(c.env.DB, identity.sub, identity.email);
     if (created) await track(c, "signed up", {}, userId);
-    setCookie(c, SESSION_COOKIE, await signSession(userId, c.env.SESSION_SECRET), {
-      ...cookieOptions(c, "/"),
-      maxAge: SESSION_TTL_MS / 1000,
-    });
+    await startSession(c, { userId, version: sessionVersion });
     return c.redirect("/", 302);
   });
 
   // Always registered, so a refused request is a plain 404 rather than a redirect to sign-in.
   routes.post("/auth/dev", async (c) => {
     if (!devLoginAllowed(c)) return c.text("Not found", 404);
-    const userId = await upsertUser(c.env.DB, "dev-local", "dev@localhost");
-    setCookie(c, SESSION_COOKIE, await signSession(userId, c.env.SESSION_SECRET), {
-      ...cookieOptions(c, "/"),
-      maxAge: SESSION_TTL_MS / 1000,
-    });
+    const { id: userId, sessionVersion } = await signInUser(c.env.DB, "dev-local", "dev@localhost");
+    await startSession(c, { userId, version: sessionVersion });
     return c.redirect("/", 302);
   });
 
-  routes.post("/logout", endSession);
+  return routes;
+}
+
+/** Signing out. Goes behind the route guard, so only a session still going can end the Owner's others. */
+export function signOutRoutes() {
+  const routes = new Hono<AppEnv>();
+
+  // `endpoint` is this browser's push subscription, when reminders are on here: they stop with the session.
+  routes.post("/logout", async (c) => {
+    const { endpoint } = await c.req.parseBody();
+    const userId = c.get("userId");
+    const writes = [endAllSessions(c.env.DB, userId)];
+    if (typeof endpoint === "string" && endpoint) writes.push(removeDevice(c.env.DB, userId, endpoint));
+    await c.env.DB.batch(writes);
+    return leaveSession(c);
+  });
 
   return routes;
 }

@@ -86,7 +86,8 @@ function parseSubscription(body: unknown): { endpoint: string; p256dh: string; a
 
 /**
  * Turns reminders on for a device. An owner's first device turns reminders on: what's showing today counts as seen.
- * A browser already on for another account (signed out, then in as someone else) moves to this one.
+ * A browser still on for another account moves to this one: signing out turns it off, but a session can also end
+ * without that (signed out from another device, or expired).
  */
 async function addDevice(db: D1Database, userId: number, sub: { endpoint: string; p256dh: string; auth: string }, today: string) {
   const had = await db.prepare("SELECT 1 FROM reminder_devices WHERE user_id = ? LIMIT 1").bind(userId).first();
@@ -99,6 +100,10 @@ async function addDevice(db: D1Database, userId: number, sub: { endpoint: string
     .bind(userId, sub.endpoint, sub.p256dh, sub.auth, new Date().toISOString())
     .run();
 }
+
+/** The statement that turns reminders off for one of the owner's devices. An endpoint that isn't theirs is left alone. */
+export const removeDevice = (db: D1Database, userId: number, endpoint: string): D1PreparedStatement =>
+  db.prepare("DELETE FROM reminder_devices WHERE user_id = ? AND endpoint = ?").bind(userId, endpoint);
 
 export function reminderRoutes(pushFetch: typeof fetch = fetch) {
   const routes = new Hono<AppEnv>();
@@ -114,9 +119,7 @@ export function reminderRoutes(pushFetch: typeof fetch = fetch) {
   routes.post("/reminders/devices/delete", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { endpoint?: unknown } | null;
     if (typeof body?.endpoint !== "string") return c.text("No endpoint", 400);
-    await c.env.DB.prepare("DELETE FROM reminder_devices WHERE user_id = ? AND endpoint = ?")
-      .bind(c.get("userId"), body.endpoint)
-      .run();
+    await removeDevice(c.env.DB, c.get("userId"), body.endpoint).run();
     return c.body(null, 204);
   });
 

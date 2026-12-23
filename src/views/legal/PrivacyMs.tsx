@@ -85,7 +85,7 @@ const sections = (contactEmail: string): Section[] => [
       </>,
       <>
         Alamat tolak dan kunci sesuatu peranti dipadamkan apabila anda mematikan Peringatan pada peranti tersebut, apabila
-        perkhidmatan tolak melaporkan bahawa alamat itu tidak lagi sah, atau apabila akaun anda dipadamkan.
+        anda mendaftar keluar menggunakan peranti tersebut, apabila perkhidmatan tolak melaporkan bahawa alamat itu tidak lagi sah, atau apabila akaun anda dipadamkan.
       </>,
       <>
         Bagi setiap kenderaan anda, Lejar juga menyimpan rekod status tarikh akhir yang telah dipaparkan atau dihantar

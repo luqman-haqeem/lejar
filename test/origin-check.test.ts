@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/index";
-import { userExists } from "../src/users";
+import { getSessionVersion } from "../src/users";
 import { makeUser, sessionHeaders } from "./helpers";
 import { newDevice } from "./push";
 
@@ -10,6 +10,8 @@ const FOREIGN = "https://evil.simpanresit.com";
 
 /** The user's session cookie alone, so each test says which origin headers go with it. */
 const cookieOf = async (userId: number) => ({ cookie: (await sessionHeaders(userId)).cookie! });
+
+const accountExists = async (userId: number) => (await getSessionVersion(env.DB, userId)) !== null;
 
 const deleteAccount = async (userId: number, headers: Record<string, string>) =>
   app.request(
@@ -22,7 +24,7 @@ describe("origin check", () => {
   it("refuses a signed-in POST from another origin, and changes nothing", async () => {
     const user = await makeUser();
     expect((await deleteAccount(user, { origin: FOREIGN })).status).toBe(403);
-    expect(await userExists(env.DB, user)).toBe(true);
+    expect(await accountExists(user)).toBe(true);
   });
 
   it("refuses a sign-out from another origin, and leaves the cookie alone", async () => {
@@ -54,14 +56,14 @@ describe("origin check", () => {
   it("lets through a POST from Lejar's own origin", async () => {
     const user = await makeUser();
     expect((await deleteAccount(user, { origin: "https://lejar.example" })).status).toBe(200);
-    expect(await userExists(env.DB, user)).toBe(false);
+    expect(await accountExists(user)).toBe(false);
   });
 
   it("without an Origin, goes by Sec-Fetch-Site", async () => {
     const user = await makeUser();
     expect((await deleteAccount(user, {})).status).toBe(403);
     expect((await deleteAccount(user, { "sec-fetch-site": "same-site" })).status).toBe(403);
-    expect(await userExists(env.DB, user)).toBe(true);
+    expect(await accountExists(user)).toBe(true);
     expect((await deleteAccount(user, { "sec-fetch-site": "same-origin" })).status).toBe(200);
   });
 
@@ -70,7 +72,7 @@ describe("origin check", () => {
     for (const origin of ["null", FOREIGN]) {
       expect((await deleteAccount(user, { origin, "sec-fetch-site": "same-origin" })).status).toBe(403);
     }
-    expect(await userExists(env.DB, user)).toBe(true);
+    expect(await accountExists(user)).toBe(true);
   });
 
   it("lets a local dev server's own pages POST, but no other local port", async () => {
