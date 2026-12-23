@@ -151,7 +151,9 @@ const sections = (contactEmail: string): Section[] => [
       </>,
       <>
         Apabila dipadamkan, akaun anda dikeluarkan daripada Lejar serta-merta. Kiraan penggunaan anda yang disimpan oleh{" "}
-        <strong>PostHog</strong> dikeluarkan dalam tempoh beberapa hari selepas pemadaman.
+        <strong>PostHog</strong> dikeluarkan dalam tempoh beberapa hari selepas pemadaman. Bilangan imbasan resit
+        anda pada hari tersebut, yang tidak mengandungi nama atau alamat e-mel anda, disimpan sehingga pagi keesokannya bagi
+        menguatkuasakan had harian.
       </>,
       <>
         Jika anda tidak dapat mendaftar masuk, anda boleh menghantar permintaan kepada{" "}

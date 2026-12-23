@@ -143,7 +143,8 @@ const sections = (contactEmail: string): Section[] => [
       </>,
       <>
         Upon deletion, your account is removed from Lejar immediately. Your usage counts held by{" "}
-        <strong>PostHog</strong> are removed within a few days of deletion.
+        <strong>PostHog</strong> are removed within a few days of deletion. A count of that day's receipt
+        scans, which does not contain your name or email address, is kept until the next morning to enforce the daily limit.
       </>,
       <>
         If you are unable to sign in, you may send a request to{" "}
