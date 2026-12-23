@@ -351,23 +351,23 @@ describe("the daily run", () => {
 
   it("doesn't pick an owner again whose run was killed part-way, and carries on with the next", async () => {
     await env.DB.prepare("DELETE FROM reminder_devices").run();
-    const [stuck, next] = [await makeUser(), await makeUser()];
-    for (const u of [stuck, next]) {
+    const owners = [await makeUser(), await makeUser()];
+    for (const u of owners) {
       await addCar(u, { roadtax_expiry: "2035-01-31" });
       await addDevice(u);
       await turnOnReminders(env.DB, u, "2034-12-01");
     }
     // Workers kills a run over its CPU limit where it stands, with nothing thrown: a send that never comes back.
-    await new Promise<void>((killed) => {
-      const dies = () => {
-        killed();
+    const stuck = await new Promise<number>((killed) => {
+      const dies = (userId: number) => {
+        killed(userId);
         return new Promise<void>(() => {});
       };
       void runOn("2035-01-01", dies, { ownersPerRun: 1 });
     });
 
     const sent = await runOn("2035-01-01", undefined, { ownersPerRun: 1, at: "01:10" });
-    expect(sent.map((s) => s.userId)).toEqual([next]);
+    expect(sent.map((s) => s.userId)).toEqual(owners.filter((u) => u !== stuck));
     // Nothing was recorded as told, so the next day tells the owner whose run died.
     expect((await runOn("2035-01-02")).map((s) => s.userId)).toEqual([stuck]);
   });

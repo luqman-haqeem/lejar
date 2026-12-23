@@ -1,3 +1,4 @@
+import { MAX_DEVICES } from "../../reminder-devices";
 import { SESSION_DAYS } from "../../session";
 import { DocLink, LegalPage, type Section } from "./LegalPage";
 
@@ -78,8 +79,9 @@ const sections = (contactEmail: string): Section[] => [
         encrypted before they are sent and can be decrypted only by your device.
       </>,
       <>
-        The push address and keys of a device are deleted when you turn off Reminders on that device, when the push service
-        reports that the address is no longer valid, or when your account is deleted.
+        The push address and keys of a device are deleted when you turn off Reminders on that device, when you turn them on
+        for more than {MAX_DEVICES} devices (the one added longest ago is removed), when the push service reports that the
+        address is no longer valid or the address is not on a push service Lejar sends to, or when your account is deleted.
       </>,
       <>
         For each of your vehicles, Lejar also keeps a record of the due statuses already shown or sent to you, so that

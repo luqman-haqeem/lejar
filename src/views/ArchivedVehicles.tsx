@@ -13,7 +13,7 @@ export function ArchivedVehicles({ vehicles, errors = {} }: { vehicles: Vehicle[
           Profile
         </a>
       </p>
-      <h1 id={fieldId("vehicles")}>Archived vehicles</h1>
+      <h1 id={fieldId("vehicles")} tabindex={-1}>Archived vehicles</h1>
       <ErrorSummary errors={errors} />
       {vehicles.length === 0 ? (
         <p>Nothing archived.</p>

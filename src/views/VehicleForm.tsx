@@ -213,7 +213,7 @@ export function NewVehicle({
           {home ? "Home" : "Profile"}
         </a>
       </p>
-      <h1 id={fieldId("vehicles")}>Add a vehicle</h1>
+      <h1 id={fieldId("vehicles")} tabindex={-1}>Add a vehicle</h1>
       {from === "scan" && <p class="notice">Add the vehicle first, then scan its receipt.</p>}
       <ErrorSummary errors={errors} />
       <form method="post" action="/vehicles" enctype="multipart/form-data" class="vehicle-form" data-busy="Adding…">

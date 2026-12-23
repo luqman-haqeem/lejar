@@ -1,3 +1,4 @@
+import { MAX_DEVICES } from "../../reminder-devices";
 import { SESSION_DAYS } from "../../session";
 import { DocLink, LegalPage, type Section } from "./LegalPage";
 
@@ -85,7 +86,9 @@ const sections = (contactEmail: string): Section[] => [
       </>,
       <>
         Alamat tolak dan kunci sesuatu peranti dipadamkan apabila anda mematikan Peringatan pada peranti tersebut, apabila
-        perkhidmatan tolak melaporkan bahawa alamat itu tidak lagi sah, atau apabila akaun anda dipadamkan.
+        anda menghidupkannya pada lebih daripada {MAX_DEVICES} peranti (peranti yang paling lama ditambah akan dikeluarkan),
+        apabila perkhidmatan tolak melaporkan bahawa alamat itu tidak lagi sah atau alamat itu bukan pada perkhidmatan tolak
+        yang digunakan oleh Lejar, atau apabila akaun anda dipadamkan.
       </>,
       <>
         Bagi setiap kenderaan anda, Lejar juga menyimpan rekod status tarikh akhir yang telah dipaparkan atau dihantar
