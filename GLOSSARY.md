@@ -79,5 +79,5 @@ A download an Owner takes of everything they entered: every vehicle (archived on
 _Avoid_: Backup, download, takeout
 
 **Account deletion**:
-An Owner permanently removing themselves and everything that belongs to them, usage analytics included. It takes effect at once and can't be undone; signing in again with the same Google account starts a new, empty Owner.
+An Owner permanently removing themselves and everything that belongs to them, usage analytics included. It takes effect at once and can't be undone; signing in again with the same Google account starts a new, empty Owner. The one thing kept is the day's scan count, under a pseudonymous key and only until the next morning (ADR 0005).
 _Avoid_: Closing the account, deactivation

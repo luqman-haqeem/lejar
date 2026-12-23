@@ -7,7 +7,7 @@ export const SESSION_TTL_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
 
 const enc = new TextEncoder();
 
-async function hmac(secret: string, payload: string): Promise<ArrayBuffer> {
+export async function hmac(secret: string, payload: string): Promise<ArrayBuffer> {
   const key = await crypto.subtle.importKey(
     "raw",
     enc.encode(secret),

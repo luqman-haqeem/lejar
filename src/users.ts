@@ -29,6 +29,12 @@ export async function getUserEmail(db: D1Database, userId: number): Promise<stri
   return row?.email ?? null;
 }
 
+/** The Google account (its `sub`) a user signs in with. */
+export async function getGoogleSub(db: D1Database, userId: number): Promise<string | null> {
+  const row = await db.prepare("SELECT google_sub FROM users WHERE id = ?").bind(userId).first<{ google_sub: string }>();
+  return row?.google_sub ?? null;
+}
+
 /** Whether a user still exists: a session for one that doesn't (deleted, see ADR 0003) must not be honoured. */
 export async function userExists(db: D1Database, userId: number): Promise<boolean> {
   return (await db.prepare("SELECT 1 FROM users WHERE id = ?").bind(userId).first()) !== null;

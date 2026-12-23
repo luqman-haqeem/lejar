@@ -13,6 +13,7 @@ import {
   takeScan,
 } from "./db";
 import { scanPrefillOf } from "./scan-accuracy";
+import { scanAccountKey } from "./scan-quota";
 import { scanReceipt } from "./openrouter";
 import { cleanupOrphans, deletePhoto, photoProblem, putReceipt, uploadTooLarge } from "./receipts";
 import { blankServiceForm, scanFormValues, serviceFormContext } from "./service-form";
@@ -47,7 +48,7 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
     if (requested !== null && !(await getVehicle(c.env.DB, userId, requested))) return notFound(c);
     if (vehicles.length === 0) return c.redirect("/vehicles/new?from=scan", 302);
     const { perUser, global } = caps(c);
-    const left = await scansLeft(c.env.DB, userId, c.get("today"), perUser, global);
+    const left = await scansLeft(c.env.DB, await scanAccountKey(c.env, userId), c.get("today"), perUser, global);
     return c.html(<ScanPage vehicles={vehicles} selected={requested ?? vehicles[0].id} left={left} />);
   });
 
@@ -62,10 +63,11 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
     if (!vehicle) return notFound(c);
 
     const { perUser, global } = caps(c);
+    const accountKey = await scanAccountKey(c.env, userId);
     const page = async (error: string, status: 400 | 413 | 415 | 422 | 429 | 503) => {
       const [vehicles, left] = await Promise.all([
         listVehicles(c.env.DB, userId),
-        scansLeft(c.env.DB, userId, c.get("today"), perUser, global),
+        scansLeft(c.env.DB, accountKey, c.get("today"), perUser, global),
       ]);
       return c.html(<ScanPage vehicles={vehicles} selected={vehicle.id} error={error} left={left} />, status);
     };
@@ -75,8 +77,8 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
     if (problem) return page(problem.message, problem.status);
     // Counted once the upload is acceptable, before anything is stored or sent: a scan counts even
     // if the AI then fails, which bounds the bill.
-    if (!(await takeScan(c.env.DB, userId, c.get("today"), perUser, global))) {
-      await track(c, "scan cap hit", async () => ({ cap: await scanCapReached(c.env.DB, userId, c.get("today"), perUser) }));
+    if (!(await takeScan(c.env.DB, accountKey, c.get("today"), perUser, global))) {
+      await track(c, "scan cap hit", async () => ({ cap: await scanCapReached(c.env.DB, accountKey, c.get("today"), perUser) }));
       return page(SCAN_LIMIT_REACHED, 429);
     }
 
@@ -85,7 +87,7 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
       key = await putReceipt(c.env.RECEIPTS, userId, file);
     } catch (e) {
       console.warn("receipt upload failed", e instanceof Error ? e.message : e);
-      await giveBackScan(c.env.DB, userId, c.get("today")); // the scan never ran
+      await giveBackScan(c.env.DB, accountKey, c.get("today")); // the scan never ran
       return page("Couldn't store the photo just now. Please try again.", 503);
     }
     await inBackground(c, cleanupOrphans(c.env.RECEIPTS, c.env.DB));

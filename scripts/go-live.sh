@@ -348,6 +348,14 @@ else
   say "Keeping the existing SESSION_SECRET (changing it signs everyone out)."
 fi
 write_env SESSION_SECRET "$SESSION_SECRET"
+SCAN_QUOTA_KEY=$(_existing SCAN_QUOTA_KEY || true)
+if [[ -z "$SCAN_QUOTA_KEY" ]]; then
+  SCAN_QUOTA_KEY=$(openssl rand -base64 32)
+  say "Generated a new random SCAN_QUOTA_KEY."
+else
+  say "Keeping the existing SCAN_QUOTA_KEY (changing it restarts the day's scan counts)."
+fi
+write_env SCAN_QUOTA_KEY "$SCAN_QUOTA_KEY"
 open_url "https://openrouter.ai/settings/keys"
 step "Create Key → name it 'lejar'. Consider a credit limit (e.g. \$5) as a second bill guard."
 ask_secret OPENROUTER_API_KEY "Paste the OpenRouter key (sk-or-…):"
@@ -358,9 +366,9 @@ pause
 
 # ── 9 ────────────────────────────────────────────────────────────────────
 stage "Cloudflare: production secrets"
-say "Copies the five values to the deployed Worker as encrypted secrets."
-if confirm "Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET, OPENROUTER_API_KEY, CONTACT_EMAIL on Cloudflare?"; then
-  for name in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SESSION_SECRET OPENROUTER_API_KEY CONTACT_EMAIL; do
+say "Copies the six values to the deployed Worker as encrypted secrets."
+if confirm "Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET, SCAN_QUOTA_KEY, OPENROUTER_API_KEY, CONTACT_EMAIL on Cloudflare?"; then
+  for name in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SESSION_SECRET SCAN_QUOTA_KEY OPENROUTER_API_KEY CONTACT_EMAIL; do
     if printf '%s' "${!name}" | npx wrangler secret put "$name" >/dev/null 2>&1; then
       printf '  %s✓ set%s Cloudflare secret %s\n' "$GREEN" "$RESET" "$name"
     else

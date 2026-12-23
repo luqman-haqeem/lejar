@@ -15,7 +15,6 @@ export const OWNED_TABLES = {
   reminder_marks: { exported: false, why: "bookkeeping: which Due statuses a Reminder already told" },
   reminder_devices: { exported: false, why: "bookkeeping: push subscriptions for the Owner's browsers" },
   reminder_runs: { exported: false, why: "bookkeeping: the last day a Reminder run handled the Owner" },
-  scan_usage: { exported: false, why: "bookkeeping: receipt scans counted against the daily cap" },
 } as const satisfies Record<string, { exported: true } | { exported: false; why: string }>;
 
 export type OwnedTable = keyof typeof OWNED_TABLES;

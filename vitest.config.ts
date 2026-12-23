@@ -15,6 +15,7 @@ export default defineConfig(async () => {
             GOOGLE_CLIENT_ID: "test-client-id",
             GOOGLE_CLIENT_SECRET: "test-client-secret",
             SESSION_SECRET: "test-session-secret",
+            SCAN_QUOTA_KEY: "test-scan-quota-key",
             OPENROUTER_API_KEY: "test-openrouter-key",
             CONTACT_EMAIL: "contact@example.com",
             // A key pair for tests only; production's private key is a secret.

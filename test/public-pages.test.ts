@@ -44,8 +44,8 @@ describe("the homepage", () => {
 const LEGAL = [
   { path: "/terms", lang: "en", other: "/ms/terms", counterpart: "/privacy", updated: "Last updated: 18 December 2026" },
   { path: "/ms/terms", lang: "ms", other: "/terms", counterpart: "/ms/privacy", updated: "Kemas kini terakhir: 18 Disember 2026" },
-  { path: "/privacy", lang: "en", other: "/ms/privacy", counterpart: "/terms", updated: "Last updated: 18 December 2026" },
-  { path: "/ms/privacy", lang: "ms", other: "/privacy", counterpart: "/ms/terms", updated: "Kemas kini terakhir: 18 Disember 2026" },
+  { path: "/privacy", lang: "en", other: "/ms/privacy", counterpart: "/terms", updated: "Last updated: 23 December 2026" },
+  { path: "/ms/privacy", lang: "ms", other: "/privacy", counterpart: "/ms/terms", updated: "Kemas kini terakhir: 23 Disember 2026" },
 ];
 
 describe("the Terms and Privacy pages", () => {
@@ -136,6 +136,7 @@ describe("the privacy page", () => {
     ["who carries Reminders", "push service operated by the maker of your browser, such as Apple or Google", "dikendalikan oleh pembuat pelayar anda, seperti Apple atau Google"],
     ["deleting the account and keeping a copy", "by using Delete my account on your Profile", "menggunakan Delete my account pada halaman Profile anda"],
     ["the Data export", "you may use Download my data", "anda boleh menggunakan Download my data"],
+    ["the day's scan count outlasts the account", "is kept until the next morning to enforce the daily limit", "disimpan sehingga pagi keesokannya bagi menguatkuasakan had harian"],
     ["PostHog data goes too", "removed within a few days", "dalam tempoh beberapa hari"],
   ])("says, in both languages: %s", async (_point, english, malay) => {
     expect(await textOf("/privacy")).toContain(english);
