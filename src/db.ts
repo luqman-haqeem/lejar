@@ -720,70 +720,76 @@ export async function referencedPhotoKeys(db: D1Database, keys: string[]): Promi
 }
 
 // ---- Daily scan caps ----
+// Counted per Google account, under `scanAccountKey` (ADR 0005).
 
 /**
- * Counts one scan for the user on `today` if they're under `perUser` and everyone together is under
+ * Counts one scan for the account on `today` if they're under `perUser` and everyone together is under
  * `global`. One statement, so it's atomic: simultaneous scans can't both slip past a limit. The
  * SELECT's WHERE guards the overall limit (no row is proposed once it's reached); the upsert's WHERE
- * guards the user's own.
+ * guards the account's own.
  * Returns whether the scan may go ahead.
  */
 export async function takeScan(
   db: D1Database,
-  userId: number,
+  accountKey: string,
   today: string,
   perUser: number,
   global: number,
 ): Promise<boolean> {
   const res = await db
     .prepare(
-      `INSERT INTO scan_usage (user_id, date, count)
-       SELECT ?1, ?2, 1 WHERE ?3 > 0 AND (SELECT coalesce(sum(count), 0) FROM scan_usage WHERE date = ?2) < ?4
-       ON CONFLICT (user_id, date) DO UPDATE SET count = count + 1 WHERE count < ?3`,
+      `INSERT INTO scan_quota (account_key, date, count)
+       SELECT ?1, ?2, 1 WHERE ?3 > 0 AND (SELECT coalesce(sum(count), 0) FROM scan_quota WHERE date = ?2) < ?4
+       ON CONFLICT (account_key, date) DO UPDATE SET count = count + 1 WHERE count < ?3`,
     )
-    .bind(userId, today, perUser, global)
+    .bind(accountKey, today, perUser, global)
     .run();
   return res.meta.changes === 1;
 }
 
-/** Which cap refused a scan `takeScan` turned down: the user's own if they've used it up, else everyone's. */
+/** Which cap refused a scan `takeScan` turned down: the account's own if that's used up, else everyone's. */
 export async function scanCapReached(
   db: D1Database,
-  userId: number,
+  accountKey: string,
   today: string,
   perUser: number,
 ): Promise<"per_user" | "global"> {
   const row = await db
-    .prepare("SELECT count FROM scan_usage WHERE user_id = ? AND date = ?")
-    .bind(userId, today)
+    .prepare("SELECT count FROM scan_quota WHERE account_key = ? AND date = ?")
+    .bind(accountKey, today)
     .first<{ count: number }>();
   return (row?.count ?? 0) >= perUser ? "per_user" : "global";
 }
 
-/** Scans the user can still make on `today`: the smaller of their own and everyone's remaining allowance. */
+/** Scans the account can still make on `today`: the smaller of its own and everyone's remaining allowance. */
 export async function scansLeft(
   db: D1Database,
-  userId: number,
+  accountKey: string,
   today: string,
   perUser: number,
   global: number,
 ): Promise<number> {
   const row = await db
     .prepare(
-      `SELECT coalesce(sum(CASE WHEN user_id = ? THEN count END), 0) AS mine, coalesce(sum(count), 0) AS everyone
-       FROM scan_usage WHERE date = ?`,
+      `SELECT coalesce(sum(CASE WHEN account_key = ? THEN count END), 0) AS mine, coalesce(sum(count), 0) AS everyone
+       FROM scan_quota WHERE date = ?`,
     )
-    .bind(userId, today)
+    .bind(accountKey, today)
     .first<{ mine: number; everyone: number }>();
   return Math.max(0, Math.min(perUser - row!.mine, global - row!.everyone));
 }
 
 /** Undoes one counted scan, for when the scan couldn't actually run (e.g. the photo couldn't be stored). */
-export async function giveBackScan(db: D1Database, userId: number, today: string): Promise<void> {
+export async function giveBackScan(db: D1Database, accountKey: string, today: string): Promise<void> {
   await db
-    .prepare("UPDATE scan_usage SET count = count - 1 WHERE user_id = ? AND date = ? AND count > 0")
-    .bind(userId, today)
+    .prepare("UPDATE scan_quota SET count = count - 1 WHERE account_key = ? AND date = ? AND count > 0")
+    .bind(accountKey, today)
     .run();
+}
+
+/** Deletes the scan counts from before `today`, which no cap reads. */
+export async function pruneScanCounts(db: D1Database, today: string): Promise<void> {
+  await db.prepare("DELETE FROM scan_quota WHERE date < ?").bind(today).run();
 }
 
 /**

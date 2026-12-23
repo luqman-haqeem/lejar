@@ -43,7 +43,10 @@ export function createApp(deps: AppDeps = {}) {
   app.use("*", async (c, next) => {
     const url = new URL(c.req.url);
     if (!url.hostname.endsWith(".workers.dev")) return next();
-    const to = new URL(url.pathname + url.search, c.env.APP_ORIGIN);
+    // Set part by part: resolved as a relative URL, a path starting with // would name another host.
+    const to = new URL(c.env.APP_ORIGIN);
+    to.pathname = url.pathname;
+    to.search = url.search;
     return c.redirect(to.href, c.req.method === "GET" || c.req.method === "HEAD" ? 301 : 308);
   });
 
@@ -96,7 +99,7 @@ const app = createApp();
 export default {
   fetch: app.fetch,
   // Every 10 minutes from 09:00 to 10:50 in Kuala Lumpur (wrangler.jsonc): Reminders for the next few owners, and
-  // the PostHog purge of the next few deleted Owners.
+  // the PostHog purge of the next few deleted Owners. Past days' scan counts are deleted too.
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(runScheduled(env, new Date(controller.scheduledTime)));
   },

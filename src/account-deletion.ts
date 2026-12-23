@@ -7,7 +7,7 @@ import { deleteOwnerPhotos } from "./receipts";
 
 /**
  * Deletes every row that belongs to the Owner, in one batch: all or nothing. Most foreign keys don't cascade,
- * so child tables go first. The same batch queues the PostHog purge of `purgeDistinctId`, when there is one.
+ * so child tables go first. The day's scan count (scan_quota) stays, on purpose (ADR 0005). The same batch queues the PostHog purge of `purgeDistinctId`, when there is one.
  */
 async function deleteOwnerRows(db: D1Database, userId: number, purgeDistinctId: string | null, now: Date) {
   const own = OWNER_VEHICLES;
@@ -19,7 +19,6 @@ async function deleteOwnerRows(db: D1Database, userId: number, purgeDistinctId: 
     `DELETE FROM reminder_marks WHERE ${own}`,
     "DELETE FROM vehicles WHERE user_id = ?1",
     "DELETE FROM categories WHERE user_id = ?1",
-    "DELETE FROM scan_usage WHERE user_id = ?1",
     "DELETE FROM reminder_devices WHERE user_id = ?1",
     "DELETE FROM reminder_runs WHERE user_id = ?1",
     "DELETE FROM users WHERE id = ?1",

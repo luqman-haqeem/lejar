@@ -1,5 +1,7 @@
 import { runAnalyticsPurge } from "./analytics-purge";
+import { pruneScanCounts } from "./db";
 import type { Env } from "./env";
+import { todayKL } from "./lib/dates";
 import { reminderSender, vapidOf } from "./reminder-devices";
 import { runReminders } from "./reminders";
 
@@ -7,13 +9,17 @@ import { runReminders } from "./reminders";
 export type ScheduledDeps = { pushFetch?: typeof fetch; analyticsFetch?: typeof fetch };
 
 /**
- * One cron run (wrangler.jsonc): the morning's Reminders, and the PostHog purge of deleted Owners alongside them.
- * The two run side by side, and a purge failure is logged here so it never reaches Reminders.
+ * One cron run (wrangler.jsonc): the morning's Reminders, and alongside them the PostHog purge of deleted Owners
+ * and the pruning of past days' scan counts (ADR 0005). They run side by side, and a failure of either of those
+ * two is logged here so it never reaches Reminders.
  */
 export async function runScheduled(env: Env, now: Date, { pushFetch = fetch, analyticsFetch = fetch }: ScheduledDeps = {}) {
   const send = reminderSender(env.DB, { vapid: vapidOf(env), origin: env.APP_ORIGIN, fetchFn: pushFetch, now });
   const purge = runAnalyticsPurge(env, now, analyticsFetch).catch((e) =>
     console.error("analytics purge failed", e instanceof Error ? e.message : e),
   );
-  await Promise.all([runReminders(env.DB, now, send), purge]);
+  const prune = pruneScanCounts(env.DB, todayKL(now)).catch((e) =>
+    console.error("scan count pruning failed", e instanceof Error ? e.message : e),
+  );
+  await Promise.all([runReminders(env.DB, now, send), purge, prune]);
 }

@@ -34,7 +34,7 @@ async function putPhoto(prefix: "receipts" | "vehicle-photos", userId: number) {
 /**
  * An Owner with something in every table: a vehicle with a Vehicle photo, its schedule, a Service with a
  * receipt, a line that resets a Schedule item and uses an own Category, a manual reading, reminder marks,
- * a reminder device, a reminder run and scan usage.
+ * a reminder device and a reminder run.
  */
 async function ownerWithEverything(email = "owner@example.com") {
   const user = await makeUser(email);
@@ -79,7 +79,6 @@ async function ownerWithEverything(email = "owner@example.com") {
       "INSERT INTO reminder_devices (user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, 'p', 'a', '2026-11-01')",
     ).bind(user, `https://push.example/${crypto.randomUUID()}`),
     env.DB.prepare("INSERT INTO reminder_runs (user_id, last_day) VALUES (?, '2026-11-17')").bind(user),
-    env.DB.prepare("INSERT INTO scan_usage (user_id, date, count) VALUES (?, '2026-11-17', 2)").bind(user),
   ]);
   return user;
 }
@@ -106,7 +105,6 @@ async function rowsOf(user: number, ids: Awaited<ReturnType<typeof idsOf>>) {
     odometer_readings: `SELECT COUNT(*) AS n FROM odometer_readings WHERE ${own}`,
     reminder_marks: `SELECT COUNT(*) AS n FROM reminder_marks WHERE ${own}`,
     categories: "SELECT COUNT(*) AS n FROM categories WHERE user_id = ?1",
-    scan_usage: "SELECT COUNT(*) AS n FROM scan_usage WHERE user_id = ?1",
     reminder_devices: "SELECT COUNT(*) AS n FROM reminder_devices WHERE user_id = ?1",
     reminder_runs: "SELECT COUNT(*) AS n FROM reminder_runs WHERE user_id = ?1",
   };

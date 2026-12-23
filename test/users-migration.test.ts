@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const db = env.MIGRATION_DB;
 const upTo0010 = env.TEST_MIGRATIONS.filter((m) => m.name < "0011");
+const upTo0011 = env.TEST_MIGRATIONS.filter((m) => m.name < "0012");
 
 async function rows(sql: string) {
   return (await db.prepare(sql).all()).results;
@@ -32,7 +33,7 @@ describe("migration 0011: account ids are never reused", () => {
     const snapshot = async () => Object.fromEntries(await Promise.all(tables.map(async (n) => [n, await rows(`SELECT * FROM ${n}`)])));
     const children = await snapshot();
 
-    await applyD1Migrations(db, env.TEST_MIGRATIONS);
+    await applyD1Migrations(db, upTo0011);
 
     expect(await rows("SELECT id, google_sub, email, created_at FROM users ORDER BY id")).toEqual([
       { id: 3, google_sub: "sub-a", email: "a@example.com", created_at: at },

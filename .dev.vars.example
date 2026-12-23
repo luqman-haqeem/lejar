@@ -2,6 +2,9 @@
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 SESSION_SECRET=   # any long random string, e.g. `openssl rand -base64 32`
+# Counts each Google account's daily scans (ADR 0005); scanning fails without it. Any long random string.
+# In production: npx wrangler secret put SCAN_QUOTA_KEY
+SCAN_QUOTA_KEY=
 OPENROUTER_API_KEY=
 # Usage analytics: empty POSTHOG_KEY overrides wrangler.jsonc, so local dev sends nothing to PostHog.
 # In production: npx wrangler secret put ANALYTICS_ID_SECRET (any long random string).
