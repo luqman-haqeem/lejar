@@ -154,6 +154,17 @@ export function reminderRoutes(pushFetch: typeof fetch = fetch) {
     return c.body(null, 204);
   });
 
+  // Whether reminders are on for this device and this owner. The browser can't tell: its push subscription outlives a
+  // sign-out on another device, and may be from someone else's account.
+  routes.post("/reminders/devices/check", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { endpoint?: unknown } | null;
+    if (typeof body?.endpoint !== "string") return c.text("No endpoint", 400);
+    const row = await c.env.DB.prepare("SELECT 1 FROM reminder_devices WHERE user_id = ? AND endpoint = ?")
+      .bind(c.get("userId"), body.endpoint)
+      .first();
+    return c.json({ on: row !== null });
+  });
+
   // Turning reminders off on this device. An owner left with none has reminders off.
   routes.post("/reminders/devices/delete", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { endpoint?: unknown } | null;
