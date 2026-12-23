@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { scansLeft, takeScan } from "../src/db";
 import { createApp } from "../src/index";
 import { runScheduled } from "../src/scheduled";
-import { upsertUser } from "../src/users";
+import { signInUser } from "../src/users";
 import { makeUser, sessionHeaders } from "./helpers";
 
 // Each test uses its own far-future day so the all-users total isn't shared between tests.
@@ -199,12 +199,12 @@ describe("the scan limit in the app", () => {
     it("still refuses the same Google account once its scans for the day are used up", async () => {
       const { app, calls, capped } = setup(() => new Date("2031-02-04T02:00:00Z"));
       const sub = `sub-${crypto.randomUUID()}`;
-      const first = await upsertUser(env.DB, sub, "back@example.com");
+      const first = (await signInUser(env.DB, sub, "back@example.com")).id;
       const car = await addCar(app, capped, first);
       for (let i = 0; i < 2; i++) expect((await scan(app, capped, first, car, jpeg())).status).toBe(200);
       await deleteAccount(app, capped, first);
 
-      const again = await upsertUser(env.DB, sub, "back@example.com");
+      const again = (await signInUser(env.DB, sub, "back@example.com")).id;
       expect(again).not.toBe(first);
       expect((await scan(app, capped, again, await addCar(app, capped, again), jpeg())).status).toBe(429);
       expect(calls).toHaveLength(2);

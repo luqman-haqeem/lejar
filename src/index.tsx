@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { pageScript } from "./analytics";
 import type { AppEnv } from "./app-types";
-import { authRoutes, devLoginAllowed, endSession, SESSION_COOKIE } from "./auth";
+import { authRoutes, devLoginAllowed, leaveSession, SESSION_COOKIE, signOutRoutes } from "./auth";
 import { dashboardRoutes } from "./dashboard";
 import { todayKL } from "./lib/dates";
 import { verifySession } from "./session";
@@ -15,7 +15,7 @@ import { reminderRoutes } from "./reminder-devices";
 import { scanRoutes } from "./scan";
 import { runScheduled } from "./scheduled";
 import { serviceRoutes } from "./services";
-import { userExists } from "./users";
+import { getSessionVersion } from "./users";
 import { vehicleRoutes } from "./vehicles";
 import { Home } from "./views/Home";
 import { Login } from "./views/Login";
@@ -77,16 +77,18 @@ export function createApp(deps: AppDeps = {}) {
   app.route("/", authRoutes(deps.fetchFn));
 
   app.use("*", async (c, next) => {
-    const userId = await verifySession(getCookie(c, SESSION_COOKIE), c.env.SESSION_SECRET);
+    const session = await verifySession(getCookie(c, SESSION_COOKIE), c.env.SESSION_SECRET);
     // A missing or invalid cookie has nothing worth clearing. Signed out, / is the public homepage.
-    if (userId === null) return c.req.path === "/" ? c.html(<Home />) : c.redirect("/login", 302);
-    // A validly signed cookie can outlive its Owner (ADR 0003): clear it rather than serve a missing account.
-    if (!(await userExists(c.env.DB, userId))) return endSession(c);
-    c.set("userId", userId);
+    if (session === null) return c.req.path === "/" ? c.html(<Home />) : c.redirect("/login", 302);
+    // A validly signed cookie can outlive its session or its Owner (ADR 0003): one signed out of has an old version,
+    // and a deleted Owner has none. Clear it rather than honour it.
+    if ((await getSessionVersion(c.env.DB, session.userId)) !== session.version) return leaveSession(c);
+    c.set("userId", session.userId);
     c.set("today", todayKL(deps.now?.() ?? new Date()));
     await next();
   });
 
+  app.route("/", signOutRoutes());
   app.route("/", dashboardRoutes());
   app.route("/", vehicleRoutes());
   app.route("/", printRoutes());
