@@ -1,8 +1,10 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/index";
-import { verifySession } from "../src/session";
+import { b64url } from "../src/encoding";
+import { hmac, verifySession } from "../src/session";
 import { cookieValue, fakeGoogle, signInThroughGoogle } from "./fake-google";
+import { makeUser } from "./helpers";
 
 const app = createApp();
 
@@ -95,10 +97,10 @@ describe("returning from Google", () => {
       createApp({ fetchFn: fakeGoogle({ sub: "sub-someone-else", email: "x@example.com", email_verified: true }) }),
     );
 
-    const id1 = await verifySession(cookieValue(first, "lejar_session"), env.SESSION_SECRET);
-    const id2 = await verifySession(cookieValue(second, "lejar_session"), env.SESSION_SECRET);
-    const id3 = await verifySession(cookieValue(other, "lejar_session"), env.SESSION_SECRET);
-    expect(id1).not.toBeNull();
+    const id1 = (await verifySession(cookieValue(first, "lejar_session"), env.SESSION_SECRET))?.userId;
+    const id2 = (await verifySession(cookieValue(second, "lejar_session"), env.SESSION_SECRET))?.userId;
+    const id3 = (await verifySession(cookieValue(other, "lejar_session"), env.SESSION_SECRET))?.userId;
+    expect(id1).toBeDefined();
     expect(id2).toBe(id1);
     expect(id3).not.toBe(id1);
 
@@ -165,5 +167,59 @@ describe("edge cases on the way back from Google", () => {
     expect(local.status).toBe(302);
     expect(secureOf(https)).toBe(true);
     expect(secureOf(local)).toBe(false);
+  });
+});
+
+describe("signing out", () => {
+  const account = (sub: string) => createApp({ fetchFn: fakeGoogle({ sub, email: `${sub}@example.com`, email_verified: true }) });
+  /** Signs in through Google and returns the headers that browser would send from then on. */
+  const signIn = async (app: ReturnType<typeof createApp>) => ({
+    cookie: `lejar_session=${cookieValue(await signInThroughGoogle(app), "lejar_session")}`,
+  });
+  const profile = (headers: Record<string, string>) => app.request("/profile", { headers }, env);
+  const signOut = (headers: Record<string, string>) => app.request("/logout", { method: "POST", headers: { ...headers, origin: env.APP_ORIGIN } }, env);
+
+  it("ends the session itself, so a kept copy of its cookie no longer works", async () => {
+    const headers = await signIn(account("sub-signs-out"));
+    expect((await profile(headers)).status).toBe(200);
+
+    await signOut(headers);
+
+    const res = await profile(headers);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/login");
+  });
+
+  it("ends the Owner's sessions on every device, and no one else's", async () => {
+    const mine = account("sub-two-devices");
+    const phone = await signIn(mine);
+    const laptop = await signIn(mine);
+    const other = await signIn(account("sub-bystander"));
+
+    await signOut(phone);
+
+    expect((await profile(laptop)).status).toBe(302);
+    expect((await profile(other)).status).toBe(200);
+  });
+
+  it("lets the Owner sign in again, and an ended session can't sign them out of the new one", async () => {
+    const app = account("sub-back-again");
+    const old = await signIn(app);
+    await signOut(old);
+    const current = await signIn(app);
+
+    await signOut(old);
+
+    expect((await profile(current)).status).toBe(200);
+  });
+
+  it("honours a cookie from before sessions had versions until its Owner signs out", async () => {
+    const payload = b64url(`${await makeUser()}|${Date.now() + 60_000}`);
+    const headers = { cookie: `lejar_session=${payload}.${b64url(await hmac(env.SESSION_SECRET, payload))}` };
+    expect((await profile(headers)).status).toBe(200);
+
+    await signOut(headers);
+
+    expect((await profile(headers)).status).toBe(302);
   });
 });

@@ -431,6 +431,15 @@ function setUpReminders(section) {
   let registration = null;
   let subscription = null;
 
+  // Signing out turns reminders off for this device: the form tells the server which one it is.
+  const signOutEndpoint = document.querySelector("[data-signout-endpoint]");
+  function setSubscription(sub) {
+    subscription = sub;
+    signOutEndpoint.value = sub?.endpoint ?? "";
+  }
+  // Not waited for: the server drops the device anyway, so this only tidies up the browser's side.
+  signOutEndpoint.form.addEventListener("submit", () => void subscription?.unsubscribe().catch(() => {}));
+
   const post = (path, body) =>
     fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
@@ -457,7 +466,7 @@ function setUpReminders(section) {
       });
       const res = await post("/reminders/devices", sub.toJSON());
       if (!res.ok) throw new Error(`server answered ${res.status}`);
-      subscription = sub;
+      setSubscription(sub);
       count += 1;
       show();
       status.textContent = "Reminders are on for this device.";
@@ -483,7 +492,7 @@ function setUpReminders(section) {
     const endpoint = subscription.endpoint;
     await subscription.unsubscribe().catch(() => {});
     await post("/reminders/devices/delete", { endpoint }).catch(() => {});
-    subscription = null;
+    setSubscription(null);
     count = Math.max(0, count - 1);
     show();
     status.textContent = "Reminders are off for this device.";
@@ -491,7 +500,7 @@ function setUpReminders(section) {
 
   (async () => {
     registration = await navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready);
-    subscription = await registration.pushManager.getSubscription();
+    setSubscription(await registration.pushManager.getSubscription());
     // The server may have dropped this device (the push service said it was gone): tell it again.
     if (subscription) {
       const res = await post("/reminders/devices", subscription.toJSON()).catch(() => null);

@@ -4,7 +4,7 @@ import { createVehicle } from "../src/db";
 import { createApp } from "../src/index";
 import { reminderSender } from "../src/reminder-devices";
 import { runReminders } from "../src/reminders";
-import { makeUser, sessionHeaders } from "./helpers";
+import { makeUser, postForm, sessionHeaders } from "./helpers";
 import { type Device, decrypt, newDevice, pushService, vapidKeys } from "./push";
 
 async function addCar(userId: number, roadtaxExpiry: string) {
@@ -89,6 +89,27 @@ describe("turning reminders off for a device", () => {
   });
 });
 
+describe("signing out on a device with reminders on", () => {
+  it("stops its Reminders, but not those of the owner's other devices or another owner's", async () => {
+    const me = await makeUser();
+    const them = await makeUser();
+    await addCar(me, "2054-01-10");
+    await addCar(them, "2054-01-10");
+    const [myPhone, myLaptop, theirPhone] = [await newDevice(), await newDevice(), await newDevice()];
+    const app = appOn("2053-12-01");
+    await postJson(app, "/reminders/devices", me, subscription(myPhone));
+    await postJson(app, "/reminders/devices", me, subscription(myLaptop));
+    await postJson(app, "/reminders/devices", them, subscription(theirPhone));
+
+    await postForm(app, "/logout", me, { endpoint: theirPhone.endpoint });
+    const res = await postForm(app, "/logout", me, { endpoint: myPhone.endpoint });
+    expect(res.headers.get("location")).toBe("/login");
+
+    const told = ["Myvi: road tax expires in 3 days"];
+    expect(await remindersOn("2054-01-07", myPhone, myLaptop, theirPhone)).toEqual([[], told, told]);
+  });
+});
+
 describe("sending a test reminder", () => {
   it("sends one to this device right away, and never to another owner's device", async () => {
     const me = await makeUser();
@@ -133,6 +154,12 @@ describe("the profile page", () => {
     await postJson(app, "/reminders/devices", user, subscription(await newDevice()));
     await postJson(app, "/reminders/devices", await makeUser(), subscription(await newDevice()));
     expect(await profile(user)).toContain("Reminders go to 2 of your devices.");
+  });
+
+  it("has a sign-out form that can say which device is signing out", async () => {
+    const form = (await profile(await makeUser())).match(/<form[^>]*action="\/logout".*?<\/form>/s)![0];
+    expect(form).toMatch(/<input[^>]*type="hidden"[^>]*name="endpoint"/);
+    expect(form).toContain("Sign out on all devices");
   });
 
   it("offers to turn reminders on with our push key", async () => {

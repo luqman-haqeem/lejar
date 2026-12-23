@@ -258,8 +258,10 @@ export function Profile({
           </li>
         </ul>
         <form method="post" action="/logout" class="sheet-actions">
+          {/* app.js fills this in when this device gets reminders, so signing out stops them here. */}
+          <input type="hidden" name="endpoint" data-signout-endpoint />
           <button type="submit" class="secondary danger">
-            Sign out
+            Sign out on all devices
           </button>
         </form>
       </section>

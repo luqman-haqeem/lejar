@@ -3,7 +3,7 @@ import { SESSION_COOKIE } from "../src/auth";
 import { signSession } from "../src/session";
 import { createVehicle, getVehicle, listItems, type Vehicle } from "../src/db";
 import type { VehicleType } from "../src/lib/templates";
-import { upsertUser } from "../src/users";
+import { getSessionVersion, upsertUser } from "../src/users";
 
 /** Creates a user directly (as if they had signed in with Google) and returns its id. */
 export async function makeUser(email = "someone@example.com"): Promise<number> {
@@ -17,10 +17,14 @@ export async function makeVehicle(userId: number, type: VehicleType = "car", nam
   return (await getVehicle(env.DB, userId, id))!;
 }
 
-/** Request headers carrying a valid session for the given user, sent from one of Lejar's own pages (POSTs need that). */
+/**
+ * Request headers as if the given user had just signed in (a deleted one gets the cookie they'd have kept), sent from
+ * one of Lejar's own pages (POSTs need that).
+ */
 export async function sessionHeaders(userId: number): Promise<Record<string, string>> {
+  const version = (await getSessionVersion(env.DB, userId)) ?? 0;
   return {
-    cookie: `${SESSION_COOKIE}=${await signSession(userId, env.SESSION_SECRET)}`,
+    cookie: `${SESSION_COOKIE}=${await signSession({ userId, version }, env.SESSION_SECRET)}`,
     origin: env.APP_ORIGIN,
   };
 }
