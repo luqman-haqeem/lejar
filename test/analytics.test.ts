@@ -140,7 +140,7 @@ describe("Worker events", () => {
 
   it("sends no `signed up` for the local dev sign-in", async () => {
     const { app, sent } = setup();
-    const res = await app.request("http://localhost:8787/auth/dev", { method: "POST" }, { ...on, DEV_LOGIN: "1" });
+    const res = await app.request("http://localhost:8787/auth/dev", { method: "POST", headers: { origin: "http://localhost:8787" } }, { ...on, DEV_LOGIN: "1" });
     expect(res.status).toBe(302);
     expect(sent).toEqual([]);
   });
