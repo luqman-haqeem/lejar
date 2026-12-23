@@ -86,7 +86,8 @@ const sections = (contactEmail: string): Section[] => [
       </>,
       <>
         Alamat tolak dan kunci sesuatu peranti dipadamkan apabila anda mematikan Peringatan pada peranti tersebut, apabila
-        anda mendaftar keluar menggunakan peranti tersebut, apabila anda menghidupkan Peringatan pada lebih daripada{" "}
+        anda mendaftar keluar pada mana-mana peranti (mendaftar keluar mematikan Peringatan pada semua peranti anda),
+        apabila anda menghidupkan Peringatan pada lebih daripada{" "}
         {MAX_DEVICES} peranti (peranti yang paling lama ditambah akan dikeluarkan), apabila perkhidmatan tolak melaporkan
         bahawa alamat itu tidak lagi sah atau alamat itu bukan pada perkhidmatan tolak yang digunakan oleh Lejar, atau
         apabila akaun anda dipadamkan.

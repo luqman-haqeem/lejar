@@ -9,7 +9,7 @@ const app = createApp();
 const FOREIGN = "https://evil.simpanresit.com";
 
 /** The user's session cookie alone, so each test says which origin headers go with it. */
-const cookieOf = async (userId: number) => ({ cookie: (await sessionHeaders(userId)).cookie! });
+const cookieOf = async (userId: number) => ({ cookie: (await sessionHeaders(userId, { deployed: true })).cookie! });
 
 const accountExists = async (userId: number) => (await getSessionVersion(env.DB, userId)) !== null;
 

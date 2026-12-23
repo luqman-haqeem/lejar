@@ -1,8 +1,7 @@
 import { Hono } from "hono";
-import { getCookie } from "hono/cookie";
 import { pageScript } from "./analytics";
 import type { AppEnv } from "./app-types";
-import { authRoutes, devLoginAllowed, leaveSession, SESSION_COOKIE, signOutRoutes } from "./auth";
+import { authRoutes, clearUnprefixedSession, devLoginAllowed, leaveSession, sessionCookie, signOutRoutes } from "./auth";
 import { dashboardRoutes } from "./dashboard";
 import { todayKL } from "./lib/dates";
 import { verifySession } from "./session";
@@ -77,8 +76,9 @@ export function createApp(deps: AppDeps = {}) {
   app.route("/", authRoutes(deps.fetchFn));
 
   app.use("*", async (c, next) => {
-    const session = await verifySession(getCookie(c, SESSION_COOKIE), c.env.SESSION_SECRET);
-    // A missing or invalid cookie has nothing worth clearing. Signed out, / is the public homepage.
+    clearUnprefixedSession(c);
+    const session = await verifySession(sessionCookie(c), c.env.SESSION_SECRET);
+    // A missing or invalid session has nothing more worth clearing. Signed out, / is the public homepage.
     if (session === null) return c.req.path === "/" ? c.html(<Home />) : c.redirect("/login", 302);
     // A validly signed cookie can outlive its session or its Owner (ADR 0003): one signed out of has an old version,
     // and a deleted Owner has none. Clear it rather than honour it.

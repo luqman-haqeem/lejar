@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { createVehicle } from "../src/db";
+import { b64url } from "../src/encoding";
 import { createApp } from "../src/index";
 import { reminderSender } from "../src/reminder-devices";
 import { runReminders } from "../src/reminders";
@@ -98,6 +99,36 @@ describe("which push services a device can use", () => {
   });
 });
 
+describe("what a push subscription must look like", () => {
+  const turnOn = async (change: Partial<Device>) => {
+    const device = { ...(await newDevice()), ...change };
+    return (await postJson(appOn("2049-12-20"), "/reminders/devices", await makeUser(), subscription(device))).status;
+  };
+  const bytes = (length: number, first = 4) => b64url(new Uint8Array(length).fill(first, 0, 1));
+  const endpointOf = (length: number) => "https://fcm.googleapis.com/".padEnd(length, "a");
+
+  it("accepts a browser's own, base64url padding or not", async () => {
+    const { p256dh, auth } = await newDevice();
+    expect(await turnOn({})).toBe(204);
+    expect(await turnOn({ p256dh: `${p256dh}=`, auth: `${auth}==` })).toBe(204);
+    expect(await turnOn({ endpoint: endpointOf(2048) })).toBe(204);
+  });
+
+  it.each<[string, Partial<Device>]>([
+    ["a p256dh key that's too short", { p256dh: bytes(64) }],
+    ["a p256dh key that's too long", { p256dh: bytes(66) }],
+    ["a p256dh key of megabytes", { p256dh: "B".repeat(2_000_000) }],
+    ["a p256dh key that isn't an uncompressed point", { p256dh: bytes(65, 2) }],
+    ["a p256dh key that isn't base64url", { p256dh: `B${"!".repeat(86)}` }],
+    ["an auth secret that's too short", { auth: bytes(15) }],
+    ["an auth secret that's too long", { auth: bytes(17) }],
+    ["an auth secret that isn't base64url", { auth: "!".repeat(22) }],
+    ["an endpoint over 2,048 characters", { endpoint: endpointOf(2049) }],
+  ])("refuses %s", async (_what, change) => {
+    expect(await turnOn(change)).toBe(400);
+  });
+});
+
 describe("turning reminders on for a sixth device", () => {
   it("replaces the one turned on longest ago", async () => {
     const user = await makeUser();
@@ -144,8 +175,9 @@ describe("turning reminders off for a device", () => {
   });
 });
 
-describe("signing out on a device with reminders on", () => {
-  it("stops its Reminders, but not those of the owner's other devices or another owner's", async () => {
+describe("signing out with reminders on", () => {
+  /** An owner's phone and laptop and another owner's phone, all with reminders on and road tax due. */
+  async function threeDevices() {
     const me = await makeUser();
     const them = await makeUser();
     await addCar(me, "2054-01-10");
@@ -155,13 +187,34 @@ describe("signing out on a device with reminders on", () => {
     await postJson(app, "/reminders/devices", me, subscription(myPhone));
     await postJson(app, "/reminders/devices", me, subscription(myLaptop));
     await postJson(app, "/reminders/devices", them, subscription(theirPhone));
+    return { app, me, myPhone, myLaptop, theirPhone };
+  }
+  const told = ["Myvi: road tax expires in 3 days"];
 
-    await postForm(app, "/logout", me, { endpoint: theirPhone.endpoint });
-    const res = await postForm(app, "/logout", me, { endpoint: myPhone.endpoint });
+  it("stops Reminders on every device of the owner's, and on no one else's", async () => {
+    const { app, me, myPhone, myLaptop, theirPhone } = await threeDevices();
+
+    const res = await postForm(app, "/logout", me, {});
     expect(res.headers.get("location")).toBe("/login");
 
-    const told = ["Myvi: road tax expires in 3 days"];
-    expect(await remindersOn("2054-01-07", myPhone, myLaptop, theirPhone)).toEqual([[], told, told]);
+    expect(await remindersOn("2054-01-07", myPhone, myLaptop, theirPhone)).toEqual([[], [], told]);
+  });
+
+  it("does the same for a page loaded before the update, which still names one device", async () => {
+    const { app, me, myPhone, myLaptop, theirPhone } = await threeDevices();
+
+    await postForm(app, "/logout", me, { endpoint: myPhone.endpoint });
+
+    expect(await remindersOn("2054-01-07", myPhone, myLaptop, theirPhone)).toEqual([[], [], told]);
+  });
+
+  it("lets a device turn reminders on again after signing back in", async () => {
+    const { app, me, myPhone, myLaptop } = await threeDevices();
+    await postForm(app, "/logout", me, {});
+
+    expect((await postJson(app, "/reminders/devices", me, subscription(myPhone))).status).toBe(204);
+
+    expect(await remindersOn("2054-01-07", myPhone, myLaptop)).toEqual([told, []]);
   });
 });
 
@@ -211,10 +264,10 @@ describe("the profile page", () => {
     expect(await profile(user)).toContain("Reminders go to 2 of your devices.");
   });
 
-  it("has a sign-out form that can say which device is signing out", async () => {
-    const form = (await profile(await makeUser())).match(/<form[^>]*action="\/logout".*?<\/form>/s)![0];
-    expect(form).toMatch(/<input[^>]*type="hidden"[^>]*name="endpoint"/);
-    expect(form).toContain("Sign out on all devices");
+  it("says that signing out covers every device, reminders included", async () => {
+    const html = await profile(await makeUser());
+    expect(html).toContain("Sign out on all devices");
+    expect(html).toContain("Signing out also turns reminders off on all your devices.");
   });
 
   it("offers to turn reminders on with our push key", async () => {
