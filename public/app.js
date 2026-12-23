@@ -493,10 +493,19 @@ function setUpReminders(section) {
   (async () => {
     registration = await navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready);
     subscription = await registration.pushManager.getSubscription();
-    // The server may have dropped this device (the push service said it was gone): tell it again.
+    // Left over from a sign-out elsewhere, another account, or a device the server dropped: reminders are off here
+    // until the owner turns them on, with a fresh subscription. Only a clear "no" from the server counts.
     if (subscription) {
-      const res = await post("/reminders/devices", subscription.toJSON()).catch(() => null);
-      if (res?.ok && count === 0) count = 1;
+      const res = await post("/reminders/devices/check", { endpoint: subscription.endpoint }).catch(() => null);
+      const { on } = (await res?.json().catch(() => null)) ?? {};
+      if (typeof on !== "boolean") {
+        status.textContent = "Couldn't check reminders on this device. Reload the page to try again.";
+        return;
+      }
+      if (!on) {
+        await subscription.unsubscribe().catch(() => {});
+        subscription = null;
+      }
     }
     show();
   })().catch((err) => {

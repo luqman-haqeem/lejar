@@ -31,6 +31,7 @@ const NEVER_MOVES_DUE = [
   "/categories/:id{[0-9]+}",
   "/categories/:id{[0-9]+}/delete",
   "/reminders/devices",
+  "/reminders/devices/check",
   "/reminders/devices/delete",
   "/reminders/test",
 ];

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createVehicle } from "../src/db";
 import { b64url } from "../src/encoding";
 import { createApp } from "../src/index";
-import { reminderSender } from "../src/reminder-devices";
+import { countReminderDevices, reminderSender } from "../src/reminder-devices";
 import { runReminders } from "../src/reminders";
 import { makeUser, postForm, sessionHeaders } from "./helpers";
 import { type Device, decrypt, newDevice, pushService, vapidKeys } from "./push";
@@ -215,6 +215,45 @@ describe("signing out with reminders on", () => {
     expect((await postJson(app, "/reminders/devices", me, subscription(myPhone))).status).toBe(204);
 
     expect(await remindersOn("2054-01-07", myPhone, myLaptop)).toEqual([told, []]);
+  });
+});
+
+describe("asking whether a device has reminders on", () => {
+  const isOn = async (userId: number, body: unknown) => {
+    const res = await postJson(appOn("2053-12-01"), "/reminders/devices/check", userId, body);
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { on: boolean }).on;
+  };
+
+  it("says yes only to the owner who turned them on there, and turns nothing on by asking", async () => {
+    const [me, them] = [await makeUser(), await makeUser()];
+    await addCar(them, "2054-01-10");
+    const shared = await newDevice();
+    const { endpoint } = shared;
+    expect(await isOn(me, { endpoint })).toBe(false);
+
+    await postJson(appOn("2053-12-01"), "/reminders/devices", me, subscription(shared));
+
+    expect(await isOn(me, { endpoint })).toBe(true);
+    expect(await isOn(them, { endpoint })).toBe(false);
+    expect(await countReminderDevices(env.DB, them)).toBe(0);
+    expect(await countReminderDevices(env.DB, me)).toBe(1);
+  });
+
+  it("says no once the owner has signed out, until they turn them on again", async () => {
+    const me = await makeUser();
+    const phone = await newDevice();
+    const app = appOn("2053-12-01");
+    await postJson(app, "/reminders/devices", me, subscription(phone));
+    await postForm(app, "/logout", me, {});
+    expect(await isOn(me, { endpoint: phone.endpoint })).toBe(false);
+
+    await postJson(app, "/reminders/devices", me, subscription(phone));
+    expect(await isOn(me, { endpoint: phone.endpoint })).toBe(true);
+  });
+
+  it("refuses a question that names no device", async () => {
+    expect((await postJson(appOn("2053-12-01"), "/reminders/devices/check", await makeUser(), {})).status).toBe(400);
   });
 });
 
