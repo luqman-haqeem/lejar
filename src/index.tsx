@@ -6,6 +6,7 @@ import { authRoutes, devLoginAllowed, endSession, SESSION_COOKIE } from "./auth"
 import { dashboardRoutes } from "./dashboard";
 import { todayKL } from "./lib/dates";
 import { verifySession } from "./session";
+import { originCheck } from "./origin-check";
 import { printRoutes } from "./print";
 import { profileRoutes } from "./profile";
 import { receiptRoutes } from "./receipts";
@@ -49,6 +50,10 @@ export function createApp(deps: AppDeps = {}) {
     to.search = url.search;
     return c.redirect(to.href, c.req.method === "GET" || c.req.method === "HEAD" ? 301 : 308);
   });
+
+  // Before every route, the signed-out ones included: /logout and /auth/dev change state too. After the redirect
+  // above, which changes nothing.
+  app.use("*", originCheck);
 
   // Every HTML page gets the posthog-js loader in <head> (when analytics are on): bootstrapped with the
   // owner's id once the guard below has signed them in, anonymous on /login, /privacy and the like.

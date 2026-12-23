@@ -5,7 +5,9 @@ import { cookieValue } from "./fake-google";
 
 const app = createApp();
 const devEnv = { ...env, DEV_LOGIN: "1" };
-const signIn = (url: string, e: Cloudflare.Env) => app.request(url, { method: "POST" }, e);
+/** Presses the sign-in button on a page of the same host, so only the dev sign-in's own rules can refuse it. */
+const signIn = (url: string, e: Cloudflare.Env) =>
+  app.request(url, { method: "POST", headers: { "sec-fetch-site": "same-origin" } }, e);
 
 describe("local dev sign-in", () => {
   it("signs in as a local user on localhost when DEV_LOGIN is set", async () => {

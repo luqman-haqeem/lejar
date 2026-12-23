@@ -15,15 +15,20 @@ const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 
-/** Hosts the local dev sign-in answers on. Exact matches only, so "localhost.example.com" is refused. */
+/** Hosts a local dev server answers on. Exact matches only, so "localhost.example.com" is refused. */
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** True when this request was made to a local dev server. */
+export function isLocal(c: Context<AppEnv>): boolean {
+  return LOCAL_HOSTS.has(new URL(c.req.url).hostname);
+}
 
 /**
  * True only on a local dev server with DEV_LOGIN=1 in .dev.vars, where Google sign-in can't complete.
  * Both must hold: production never sets the flag, and a deployed host is never local.
  */
 export function devLoginAllowed(c: Context<AppEnv>): boolean {
-  return c.env.DEV_LOGIN === "1" && LOCAL_HOSTS.has(new URL(c.req.url).hostname);
+  return c.env.DEV_LOGIN === "1" && isLocal(c);
 }
 
 export type GoogleClient = { clientId: string; clientSecret: string; redirectUri: string };
