@@ -431,15 +431,6 @@ function setUpReminders(section) {
   let registration = null;
   let subscription = null;
 
-  // Signing out turns reminders off for this device: the form tells the server which one it is.
-  const signOutEndpoint = document.querySelector("[data-signout-endpoint]");
-  function setSubscription(sub) {
-    subscription = sub;
-    signOutEndpoint.value = sub?.endpoint ?? "";
-  }
-  // Not waited for: the server drops the device anyway, so this only tidies up the browser's side.
-  signOutEndpoint.form.addEventListener("submit", () => void subscription?.unsubscribe().catch(() => {}));
-
   const post = (path, body) =>
     fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
@@ -466,7 +457,7 @@ function setUpReminders(section) {
       });
       const res = await post("/reminders/devices", sub.toJSON());
       if (!res.ok) throw new Error(`server answered ${res.status}`);
-      setSubscription(sub);
+      subscription = sub;
       count += 1;
       show();
       status.textContent = "Reminders are on for this device.";
@@ -492,7 +483,7 @@ function setUpReminders(section) {
     const endpoint = subscription.endpoint;
     await subscription.unsubscribe().catch(() => {});
     await post("/reminders/devices/delete", { endpoint }).catch(() => {});
-    setSubscription(null);
+    subscription = null;
     count = Math.max(0, count - 1);
     show();
     status.textContent = "Reminders are off for this device.";
@@ -500,7 +491,7 @@ function setUpReminders(section) {
 
   (async () => {
     registration = await navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready);
-    setSubscription(await registration.pushManager.getSubscription());
+    subscription = await registration.pushManager.getSubscription();
     // The server may have dropped this device (the push service said it was gone): tell it again.
     if (subscription) {
       const res = await post("/reminders/devices", subscription.toJSON()).catch(() => null);
@@ -512,6 +503,22 @@ function setUpReminders(section) {
     console.error(err);
   });
 }
+
+// Signing out turns reminders off for this device: the form tells the server which one it is. Looked up on submit, so
+// it's right however soon after loading, or whichever tab turned them on. Signing out never waits long for it.
+const signOutEndpoint = document.querySelector("[data-signout-endpoint]");
+signOutEndpoint?.form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const lookup = async () => (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+  const giveUp = new Promise((resolve) => setTimeout(resolve, 1000));
+  const subscription = await Promise.race([lookup().catch(() => null), giveUp]);
+  if (subscription) {
+    signOutEndpoint.value = subscription.endpoint;
+    // Not waited for: the server drops the device anyway, so this only tidies up the browser's side.
+    subscription.unsubscribe().catch(() => {});
+  }
+  signOutEndpoint.form.submit();
+});
 
 /** The VAPID key as bytes, for browsers that don't take the base64url string. */
 function base64urlBytes(s) {

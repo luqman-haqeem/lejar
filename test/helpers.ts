@@ -3,11 +3,11 @@ import { SESSION_COOKIE } from "../src/auth";
 import { signSession } from "../src/session";
 import { createVehicle, getVehicle, listItems, type Vehicle } from "../src/db";
 import type { VehicleType } from "../src/lib/templates";
-import { getSessionVersion, upsertUser } from "../src/users";
+import { getSessionVersion, signInUser } from "../src/users";
 
 /** Creates a user directly (as if they had signed in with Google) and returns its id. */
 export async function makeUser(email = "someone@example.com"): Promise<number> {
-  return upsertUser(env.DB, `sub-${crypto.randomUUID()}`, email);
+  return (await signInUser(env.DB, `sub-${crypto.randomUUID()}`, email)).id;
 }
 
 /** Creates a vehicle with its template schedule directly (as if added through the form) and returns it. */

@@ -180,8 +180,10 @@ export function signOutRoutes() {
   // `endpoint` is this browser's push subscription, when reminders are on here: they stop with the session.
   routes.post("/logout", async (c) => {
     const { endpoint } = await c.req.parseBody();
-    if (typeof endpoint === "string" && endpoint) await removeDevice(c.env.DB, c.get("userId"), endpoint);
-    await endAllSessions(c.env.DB, c.get("userId"));
+    const userId = c.get("userId");
+    const writes = [endAllSessions(c.env.DB, userId)];
+    if (typeof endpoint === "string" && endpoint) writes.push(removeDevice(c.env.DB, userId, endpoint));
+    await c.env.DB.batch(writes);
     return leaveSession(c);
   });
 

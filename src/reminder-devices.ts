@@ -101,10 +101,9 @@ async function addDevice(db: D1Database, userId: number, sub: { endpoint: string
     .run();
 }
 
-/** Turns reminders off for one of the owner's devices. An endpoint that isn't theirs is left alone. */
-export async function removeDevice(db: D1Database, userId: number, endpoint: string): Promise<void> {
-  await db.prepare("DELETE FROM reminder_devices WHERE user_id = ? AND endpoint = ?").bind(userId, endpoint).run();
-}
+/** The statement that turns reminders off for one of the owner's devices. An endpoint that isn't theirs is left alone. */
+export const removeDevice = (db: D1Database, userId: number, endpoint: string): D1PreparedStatement =>
+  db.prepare("DELETE FROM reminder_devices WHERE user_id = ? AND endpoint = ?").bind(userId, endpoint);
 
 export function reminderRoutes(pushFetch: typeof fetch = fetch) {
   const routes = new Hono<AppEnv>();
@@ -120,7 +119,7 @@ export function reminderRoutes(pushFetch: typeof fetch = fetch) {
   routes.post("/reminders/devices/delete", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { endpoint?: unknown } | null;
     if (typeof body?.endpoint !== "string") return c.text("No endpoint", 400);
-    await removeDevice(c.env.DB, c.get("userId"), body.endpoint);
+    await removeDevice(c.env.DB, c.get("userId"), body.endpoint).run();
     return c.body(null, 204);
   });
 

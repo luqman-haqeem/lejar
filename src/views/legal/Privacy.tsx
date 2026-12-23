@@ -78,8 +78,8 @@ const sections = (contactEmail: string): Section[] => [
         encrypted before they are sent and can be decrypted only by your device.
       </>,
       <>
-        The push address and keys of a device are deleted when you turn off Reminders on that device, when the push service
-        reports that the address is no longer valid, or when your account is deleted.
+        The push address and keys of a device are deleted when you turn off Reminders on that device, when you sign out using
+        that device, when the push service reports that the address is no longer valid, or when your account is deleted.
       </>,
       <>
         For each of your vehicles, Lejar also keeps a record of the due statuses already shown or sent to you, so that

@@ -1,7 +1,3 @@
-export async function upsertUser(db: D1Database, googleSub: string, email: string): Promise<number> {
-  return (await signInUser(db, googleSub, email)).id;
-}
-
 /**
  * The user for a Google account, made on first sign-in; a returning one gets their email updated.
  * `created` is true only when this call made the user (a returning user keeps their created_at).
@@ -45,7 +41,6 @@ export async function getSessionVersion(db: D1Database, userId: number): Promise
   return row?.session_version ?? null;
 }
 
-/** Ends every session the user has, on all their devices. */
-export async function endAllSessions(db: D1Database, userId: number): Promise<void> {
-  await db.prepare("UPDATE users SET session_version = session_version + 1 WHERE id = ?").bind(userId).run();
-}
+/** The statement that ends every session the user has, on all their devices. */
+export const endAllSessions = (db: D1Database, userId: number): D1PreparedStatement =>
+  db.prepare("UPDATE users SET session_version = session_version + 1 WHERE id = ?").bind(userId);
