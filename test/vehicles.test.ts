@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { getVehicle, listVehicles } from "../src/db";
 import { createApp } from "../src/index";
-import { itemsOf, makeUser, postForm, sessionHeaders } from "./helpers";
+import { formPostInit, itemsOf, makeUser, postForm, sessionHeaders } from "./helpers";
 
 // A fixed "today", so renewal dates render the same way whenever the tests run.
 const app = createApp({ now: () => new Date("2026-11-18T02:00:00Z") });
@@ -342,7 +342,7 @@ describe("signed out", () => {
   it("can't add a vehicle", async () => {
     const res = await app.request(
       "/vehicles",
-      { method: "POST", headers: { origin: env.APP_ORIGIN }, body: new URLSearchParams({ name: "x" }) },
+      formPostInit({ origin: env.APP_ORIGIN }, { name: "x" }),
       env,
     );
     expect(res.status).toBe(302);

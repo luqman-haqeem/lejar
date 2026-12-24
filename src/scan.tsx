@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { AppEnv } from "./app-types";
-import { idOf, notFound } from "./http";
+import { idOf, notFound, refuseUploadSize } from "./http";
 import { inBackground } from "./background";
 import type { Context } from "hono";
 import { track } from "./analytics";
@@ -16,10 +16,9 @@ import {
 import { scanPrefillOf } from "./scan-accuracy";
 import { scanAccountKey } from "./scan-quota";
 import { scanReceipt } from "./openrouter";
-import { cleanupOrphans, deletePhoto, photoProblem, putReceipt, uploadTooLarge } from "./receipts";
+import { cleanupOrphans, deletePhoto, photoProblem, putReceipt } from "./receipts";
 import { blankServiceForm, scanFormValues, serviceFormContext } from "./service-form";
 import { SERVICES_FULL } from "./service-recording";
-import { PhotoTooLarge } from "./views/PhotoTooLarge";
 import { SCAN_LIMIT_REACHED, ScanPage } from "./views/ScanPage";
 import { ServiceForm } from "./views/ServiceForm";
 
@@ -57,7 +56,8 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
   // Stores the photo, has the AI read it, and opens the service form prefilled. Nothing is saved to
   // the database until the user presses Save on that form (which posts to /services).
   routes.post("/scan", async (c) => {
-    if (uploadTooLarge(c.req.raw)) return c.html(<PhotoTooLarge />, 413);
+    const refused = refuseUploadSize(c);
+    if (refused) return refused;
     const userId = c.get("userId");
     const body = await c.req.parseBody();
     const vehicleId = idOf(body.vehicle);

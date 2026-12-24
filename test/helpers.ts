@@ -29,18 +29,25 @@ export async function sessionHeaders(userId: number, { deployed = false } = {}):
   };
 }
 
+/** A POST of urlencoded form fields as a browser sends it, Content-Length included. */
+export function formPostInit(headers: Record<string, string>, fields: Record<string, string>) {
+  const body = new URLSearchParams(fields).toString();
+  return {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/x-www-form-urlencoded", "content-length": String(body.length) },
+    body,
+  };
+}
+
 /** POSTs urlencoded form fields as the given user. */
 export async function postForm(
   app: { request: (path: string, init: RequestInit, env: Cloudflare.Env) => Response | Promise<Response> },
   path: string,
   userId: number,
   fields: Record<string, string>,
+  bindings: Cloudflare.Env = env,
 ): Promise<Response> {
-  return app.request(
-    path,
-    { method: "POST", headers: await sessionHeaders(userId), body: new URLSearchParams(fields) },
-    env,
-  );
+  return app.request(path, formPostInit(await sessionHeaders(userId), fields), bindings);
 }
 
 /** A vehicle's schedule, read as its owner. */
