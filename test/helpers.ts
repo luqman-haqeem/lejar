@@ -84,3 +84,18 @@ export async function seedReadings(vehicleId: number, count: number) {
     .bind(count, vehicleId)
     .run();
 }
+
+/** Counts `count` photo uploads for the Owner on `date`, straight in the database. */
+export async function seedPhotoUploads(userId: number, date: string, count: number) {
+  await env.DB.prepare("INSERT INTO photo_uploads (user_id, date, count) VALUES (?, ?, ?)").bind(userId, date, count).run();
+}
+
+/** Gives the Owner `count` own Categories, named "Own 1", "Own 2" and so on, straight in the database. */
+export async function seedOwnCategories(userId: number, count: number) {
+  await env.DB.prepare(
+    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+     INSERT INTO categories (user_id, name, created_at) SELECT ?, 'Own ' || i, '2026-01-01' FROM n`,
+  )
+    .bind(count, userId)
+    .run();
+}

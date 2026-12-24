@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type { AppEnv } from "./app-types";
-import { uploadSizeProblem } from "./receipts";
+import { bodySizeProblem, MAX_UPLOAD_REQUEST_BYTES } from "./receipts";
 import { NotFound } from "./views/NotFound";
 import { PhotoTooLarge } from "./views/PhotoTooLarge";
 
@@ -9,7 +9,7 @@ export const notFound = (c: Context<AppEnv>) => c.html(<NotFound />, 404);
 
 /** The response refusing an upload for its size, or null to go ahead. Call it before parsing the body. */
 export function refuseUploadSize(c: Context<AppEnv>) {
-  const status = uploadSizeProblem(c.req.raw);
+  const status = bodySizeProblem(c.req.raw, MAX_UPLOAD_REQUEST_BYTES);
   if (status === null) return null;
   return status === 413 ? c.html(<PhotoTooLarge />, 413) : c.text("Length Required", 411);
 }

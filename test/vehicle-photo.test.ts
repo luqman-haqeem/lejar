@@ -1,9 +1,9 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { getVehicle } from "../src/db";
+import { getVehicle, listVehicles } from "../src/db";
 import { createApp } from "../src/index";
 import { cleanupOrphans } from "../src/receipts";
-import { makeUser, sessionHeaders } from "./helpers";
+import { makeUser, seedPhotoUploads, sessionHeaders } from "./helpers";
 
 const app = createApp({ now: () => new Date("2026-11-18T02:00:00Z") });
 
@@ -107,6 +107,24 @@ describe("a vehicle photo", () => {
     const res = await postMultipart("/vehicles", user, { type: "car", name: "", photo: photo() });
     expect(res.status).toBe(400);
     expect(await storedPhotos(user)).toEqual([]);
+  });
+
+  it("isn't stored past the day's limit on photo uploads, and the form comes back with an error", async () => {
+    const user = await makeUser();
+    await seedPhotoUploads(user, "2026-11-18", 59);
+    const { car, key } = await addCarWithPhoto(user);
+
+    const added = await postMultipart("/vehicles", user, { type: "car", name: "Kancil", photo: photo() });
+    const edited = await postMultipart(`/vehicles/${car}`, user, { name: "Renamed", photo: photo() });
+    for (const res of [added, edited]) {
+      expect(res.status).toBe(429);
+      expect(await res.text()).toContain("You&#39;ve attached a lot of photos today. Try again tomorrow.");
+    }
+    expect((await listVehicles(env.DB, user)).map((v) => [v.name, v.photo_key])).toEqual([["Myvi", key]]);
+    expect(await storedPhotos(user)).toEqual([key]);
+
+    // Without a new photo both still save.
+    expect((await postMultipart(`/vehicles/${car}`, user, { name: "Renamed" })).status).toBe(302);
   });
 
   it("is kept by the orphan cleanup while a vehicle uses it, and cleared when none does", async () => {

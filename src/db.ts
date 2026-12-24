@@ -1,3 +1,4 @@
+import { MAX_OWN_CATEGORIES } from "./lib/categories";
 import { dayStartKL } from "./lib/dates";
 import type { LastDone } from "./lib/due";
 import { groupBy } from "./lib/group-by";
@@ -86,6 +87,12 @@ export const MAX_READINGS_PER_VEHICLE = 1000;
 
 /** How many Services an owner can add in a Malaysia day, over all their vehicles. */
 export const MAX_NEW_SERVICES_PER_DAY = 30;
+
+/**
+ * How many photos an owner can upload in a Malaysia day, on Service and vehicle forms, saved or not. Twice the
+ * Services, so retries fit; scans have their own caps.
+ */
+export const MAX_PHOTO_UPLOADS_PER_DAY = 60;
 
 /**
  * Inserts the vehicle and seeds its schedule from the template for its type. The cap is checked in the insert
@@ -562,10 +569,17 @@ export interface OwnCategory {
 /** Filters service_lines to those on any of the user's vehicles. Binds (userId). */
 const USER_LINES = "service_id IN (SELECT s.id FROM services s JOIN vehicles v ON v.id = s.vehicle_id WHERE v.user_id = ?)";
 
-/** Creates the user's own categories that don't exist yet (a name differing only in case exists). */
+/**
+ * Creates the user's own categories that don't exist yet (a name differing only in case exists). The form checks
+ * the limit first; it's checked again in the insert, so services saved at the same moment can't pass it. A name
+ * left out that way stays as text on its line.
+ */
 function insertOwnCategories(db: D1Database, userId: number, names: string[]) {
-  const stmt = db.prepare("INSERT OR IGNORE INTO categories (user_id, name, created_at) VALUES (?, ?, ?)");
-  return names.map((name) => stmt.bind(userId, name, new Date().toISOString()));
+  const stmt = db.prepare(
+    `INSERT OR IGNORE INTO categories (user_id, name, created_at)
+     SELECT ?1, ?2, ?3 WHERE (SELECT count(*) FROM categories WHERE user_id = ?1) < ?4`,
+  );
+  return names.map((name) => stmt.bind(userId, name, new Date().toISOString(), MAX_OWN_CATEGORIES));
 }
 
 /** The user's own categories by name, with how many lines use each. */
@@ -828,6 +842,19 @@ export async function referencedPhotoKeys(db: D1Database, keys: string[]): Promi
   return found;
 }
 
+/** Where the next orphan photo cleanup carries on listing `prefix`, or null for the beginning. */
+export async function cleanupCursor(db: D1Database, prefix: string): Promise<string | null> {
+  const row = await db.prepare("SELECT cursor FROM cleanup_cursor WHERE prefix = ?").bind(prefix).first<{ cursor: string | null }>();
+  return row?.cursor ?? null;
+}
+
+export async function saveCleanupCursor(db: D1Database, prefix: string, cursor: string | null): Promise<void> {
+  await db
+    .prepare("INSERT INTO cleanup_cursor (prefix, cursor) VALUES (?, ?) ON CONFLICT (prefix) DO UPDATE SET cursor = excluded.cursor")
+    .bind(prefix, cursor)
+    .run();
+}
+
 // ---- Daily scan caps ----
 // Counted per Google account, under `scanAccountKey` (ADR 0005).
 
@@ -896,9 +923,28 @@ export async function giveBackScan(db: D1Database, accountKey: string, today: st
     .run();
 }
 
-/** Deletes the scan counts from before `today`, which no cap reads. */
-export async function pruneScanCounts(db: D1Database, today: string): Promise<void> {
-  await db.prepare("DELETE FROM scan_quota WHERE date < ?").bind(today).run();
+// ---- Daily limit on photo uploads ----
+
+/**
+ * Counts one photo upload for the owner on `today` if they're under MAX_PHOTO_UPLOADS_PER_DAY. One statement, so
+ * uploads at the same moment can't all slip past it. Returns whether the photo may be stored.
+ */
+export async function takePhotoUpload(db: D1Database, userId: number, today: string): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `INSERT INTO photo_uploads (user_id, date, count) VALUES (?1, ?2, 1)
+       ON CONFLICT (user_id, date) DO UPDATE SET count = count + 1 WHERE count < ?3`,
+    )
+    .bind(userId, today, MAX_PHOTO_UPLOADS_PER_DAY)
+    .run();
+  return res.meta.changes === 1;
+}
+
+/** Deletes the scan and photo upload counts from before `today`, which no limit reads. */
+export async function pruneDailyCounts(db: D1Database, today: string): Promise<void> {
+  await db.batch(
+    ["scan_quota", "photo_uploads"].map((table) => db.prepare(`DELETE FROM ${table} WHERE date < ?`).bind(today)),
+  );
 }
 
 /**

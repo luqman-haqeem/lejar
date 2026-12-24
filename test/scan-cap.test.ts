@@ -4,7 +4,7 @@ import { scansLeft, takeScan } from "../src/db";
 import { createApp } from "../src/index";
 import { runScheduled } from "../src/scheduled";
 import { signInUser } from "../src/users";
-import { makeUser, postForm, seedServices, sessionHeaders } from "./helpers";
+import { makeUser, postForm, seedPhotoUploads, seedServices, sessionHeaders } from "./helpers";
 
 // Each test uses its own far-future day so the all-users total isn't shared between tests.
 let day = 0;
@@ -66,6 +66,14 @@ describe("the daily cron run", () => {
     // 01:00 on 10/03/2031 in Kuala Lumpur, still the 9th in UTC.
     await runScheduled(env, new Date("2031-03-09T17:00:00Z"));
     const { results } = await env.DB.prepare("SELECT date FROM scan_quota WHERE account_key = ?").bind(account).all();
+    expect(results).toEqual([{ date: "2031-03-10" }]);
+  });
+
+  it("does the same with the counts of photo uploads", async () => {
+    const user = await makeUser();
+    for (const date of ["2031-03-08", "2031-03-09", "2031-03-10"]) await seedPhotoUploads(user, date, 1);
+    await runScheduled(env, new Date("2031-03-09T17:00:00Z"));
+    const { results } = await env.DB.prepare("SELECT date FROM photo_uploads WHERE user_id = ?").bind(user).all();
     expect(results).toEqual([{ date: "2031-03-10" }]);
   });
 });
@@ -201,8 +209,7 @@ describe("the scan limit in the app", () => {
   describe("after an Account deletion", () => {
     const jpeg = () => new File([JPEG], "r.jpg", { type: "image/jpeg" });
     const deleteAccount = async (app: ReturnType<typeof createApp>, capped: Cloudflare.Env, userId: number) => {
-      const body = new URLSearchParams({ confirm: "delete" });
-      const res = await app.request("/account/delete", { method: "POST", headers: await sessionHeaders(userId), body }, capped);
+      const res = await postForm(app, "/account/delete", userId, { confirm: "delete" }, capped);
       expect(res.status).toBe(200);
     };
 

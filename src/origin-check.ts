@@ -3,7 +3,7 @@ import { createMiddleware } from "hono/factory";
 import type { AppEnv } from "./app-types";
 import { isLocal } from "./auth";
 
-const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+export const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** True when the browser says one of Lejar's own pages sent this request. */
 function fromOwnPage(c: Context<AppEnv>): boolean {

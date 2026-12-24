@@ -22,6 +22,7 @@ import {
   restoreVehicle,
   setBaselines,
   setVehiclePhoto,
+  takePhotoUpload,
   updateVehicle,
   usedCategories,
   vehicleDueData,
@@ -36,7 +37,7 @@ import { dueSnapshot } from "./lib/due";
 import { oilChoiceDate, oilItems } from "./lib/last-oil";
 import { tyreCard } from "./lib/tyres";
 import { baselineKmProblem, checkOdometer } from "./odometer";
-import { deletePhoto, photoProblem, putVehiclePhoto } from "./receipts";
+import { deletePhoto, PHOTO_LIMIT_REACHED, photoProblem, putVehiclePhoto } from "./receipts";
 import { formValuesOf, parseDetails, parseItems, readDetails, readItems } from "./vehicle-form";
 import { ArchivedVehicles } from "./views/ArchivedVehicles";
 import { EditVehicle, isAddFrom, NewVehicle } from "./views/VehicleForm";
@@ -152,6 +153,10 @@ export function vehicleRoutes() {
       return c.html(<NewVehicle values={values} odometer={odometer} errors={errors} from={from} />, 400);
 
     const userId = c.get("userId");
+    if (file && !(await takePhotoUpload(c.env.DB, userId, c.get("today")))) {
+      const limit = { photo: PHOTO_LIMIT_REACHED };
+      return c.html(<NewVehicle values={values} odometer={odometer} errors={limit} from={from} />, 429);
+    }
     const id = await createVehicle(c.env.DB, userId, details.value).catch((e: unknown) => {
       if (e instanceof VehiclesFull) return null;
       throw e;
@@ -269,17 +274,20 @@ export function vehicleRoutes() {
     const items = parseItems(values.items, c.get("today"), { readings, saved });
     const file = chosenPhoto(body);
     const problem = file && photoProblem(file);
+    const refuse = (errors: FormErrors, status: 400 | 413 | 415 | 429) =>
+      c.html(
+        <EditVehicle id={id} values={values} archived={vehicle.archived === 1} photoKey={vehicle.photo_key} errors={errors} />,
+        status,
+      );
     if (!details.ok || !items.ok || problem) {
       const errors = {
         ...(problem ? { photo: problem.message } : {}),
         ...(details.ok ? {} : details.errors),
         ...(items.ok ? {} : items.errors),
       };
-      return c.html(
-        <EditVehicle id={id} values={values} archived={vehicle.archived === 1} photoKey={vehicle.photo_key} errors={errors} />,
-        problem ? problem.status : 400,
-      );
+      return refuse(errors, problem ? problem.status : 400);
     }
+    if (file && !(await takePhotoUpload(c.env.DB, userId, c.get("today")))) return refuse({ photo: PHOTO_LIMIT_REACHED }, 429);
 
     if (!(await updateVehicle(c.env.DB, userId, id, details.value, items.value))) return notFound(c);
     // A new photo replaces the old one; "Remove" clears it. Either way the old object is deleted.

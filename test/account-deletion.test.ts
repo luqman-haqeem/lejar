@@ -17,11 +17,7 @@ const analyticsOn: Cloudflare.Env = { ...env, POSTHOG_KEY: "phc_test_key", POSTH
 
 /** Confirms the deletion as the Owner, against `bindings`. */
 async function confirmDeletion(user: number, bindings: Cloudflare.Env = env, word = "delete") {
-  return app.request(
-    "/account/delete",
-    { method: "POST", headers: await sessionHeaders(user), body: new URLSearchParams({ confirm: word }) },
-    bindings,
-  );
+  return postForm(app, "/account/delete", user, { confirm: word }, bindings);
 }
 
 /** Stores a photo in R2 under the Owner's prefix and returns its key. */
@@ -34,7 +30,7 @@ async function putPhoto(prefix: "receipts" | "vehicle-photos", userId: number) {
 /**
  * An Owner with something in every table: a vehicle with a Vehicle photo, its schedule, a Service with a
  * receipt, a line that resets a Schedule item and uses an own Category, a manual reading, reminder marks,
- * a reminder device and a reminder run.
+ * a reminder device, a photo upload count and a reminder run.
  */
 async function ownerWithEverything(email = "owner@example.com") {
   const user = await makeUser(email);
@@ -78,6 +74,7 @@ async function ownerWithEverything(email = "owner@example.com") {
     env.DB.prepare(
       "INSERT INTO reminder_devices (user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, 'p', 'a', '2026-11-01')",
     ).bind(user, `https://push.example/${crypto.randomUUID()}`),
+    env.DB.prepare("INSERT INTO photo_uploads (user_id, date, count) VALUES (?, '2026-11-18', 2)").bind(user),
     env.DB.prepare("INSERT INTO reminder_runs (user_id, last_day) VALUES (?, '2026-11-17')").bind(user),
   ]);
   return user;
@@ -106,6 +103,7 @@ async function rowsOf(user: number, ids: Awaited<ReturnType<typeof idsOf>>) {
     reminder_marks: `SELECT COUNT(*) AS n FROM reminder_marks WHERE ${own}`,
     categories: "SELECT COUNT(*) AS n FROM categories WHERE user_id = ?1",
     reminder_devices: "SELECT COUNT(*) AS n FROM reminder_devices WHERE user_id = ?1",
+    photo_uploads: "SELECT COUNT(*) AS n FROM photo_uploads WHERE user_id = ?1",
     reminder_runs: "SELECT COUNT(*) AS n FROM reminder_runs WHERE user_id = ?1",
   };
   const rows: Record<string, number> = {};
@@ -289,11 +287,7 @@ describe("after the deletion", () => {
     const tracked = createApp({ analyticsFetch });
     const user = await makeUser();
     const id = await analyticsId(user, "test-analytics-secret");
-    const res = await tracked.request(
-      "/account/delete",
-      { method: "POST", headers: await sessionHeaders(user), body: new URLSearchParams({ confirm: "delete" }) },
-      analyticsOn,
-    );
+    const res = await postForm(tracked, "/account/delete", user, { confirm: "delete" }, analyticsOn);
     const html = await res.text();
     expect(html).toContain("Account deleted");
     expect(html).toContain("posthog.reset(");

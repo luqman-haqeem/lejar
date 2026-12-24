@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getService, listServices } from "../src/db";
 import { createApp } from "../src/index";
 import { cleanupOrphans } from "../src/receipts";
-import { makeUser, postForm, sessionHeaders } from "./helpers";
+import { makeUser, postForm, seedPhotoUploads, sessionHeaders } from "./helpers";
 
 const app = createApp({ now: () => new Date("2026-11-18T02:00:00Z") });
 
@@ -137,6 +137,21 @@ describe("refusing an upload", () => {
   });
 });
 
+describe("an Owner at the day's limit on photo uploads", () => {
+  it("gets the form back with an error, and nothing is stored", async () => {
+    const user = await makeUser();
+    const car = await addCar(user);
+    await seedPhotoUploads(user, "2026-11-18", 60);
+    const res = await postMultipart("/services", user, { vehicle_id: String(car), ...visit, workshop: "Ah Seng", photo: photo() });
+    expect(res.status).toBe(429);
+    const html = await res.text();
+    expect(html).toContain("You&#39;ve attached a lot of photos today. Try again tomorrow.");
+    expect(html).toContain('value="Ah Seng"');
+    expect(await storedKeys(user)).toEqual([]);
+    expect(await listServices(env.DB, user, car)).toEqual([]);
+  });
+});
+
 describe("keeping the photo through a failed save", () => {
   it("holds on to an uploaded photo while the user fixes the form", async () => {
     const user = await makeUser();
@@ -198,6 +213,77 @@ describe("cleaning up unsaved uploads", () => {
 
     await cleanupOrphans(env.RECEIPTS, env.DB, Date.now() + 25 * 3600_000);
     expect(await storedKeys(quitter)).toEqual([]);
+  });
+});
+
+describe("cleaning up a bucket too big for one run", () => {
+  const TOMORROW = () => Date.now() + 25 * 3600_000;
+  /** One run that looks at only the next 2 photos under each prefix. */
+  const smallRun = () => cleanupOrphans(env.RECEIPTS, env.DB, TOMORROW(), { pages: 1, pageSize: 2 });
+  const stored = async (key: string) => (await env.RECEIPTS.head(key)) !== null;
+
+  /** Starts from an empty bucket and a cleanup that has never run, then saves 3 services with a photo each. */
+  async function threeSavedPhotos() {
+    const all = await env.RECEIPTS.list();
+    if (all.objects.length) await env.RECEIPTS.delete(all.objects.map((o) => o.key));
+    await env.DB.prepare("DELETE FROM cleanup_cursor").run();
+    const user = await makeUser();
+    const car = await addCar(user);
+    for (const km of ["52000", "52001", "52002"]) {
+      await postMultipart("/services", user, { vehicle_id: String(car), ...visit, odometer_km: km, photo: photo() });
+    }
+    // Uploading ran the cleanup too: start its listing over.
+    await env.DB.prepare("DELETE FROM cleanup_cursor").run();
+    return { user, saved: await storedKeys(user) };
+  }
+
+  it("reaches an orphan after more saved photos than one run looks at", async () => {
+    const { user, saved } = await threeSavedPhotos();
+    const last = `receipts/${user}/ffffffff-ffff-4fff-bfff-ffffffffffff.jpg`;
+    await env.RECEIPTS.put(last, JPEG);
+
+    expect(await smallRun()).toBe(0);
+    expect(await stored(last)).toBe(true);
+    expect(await smallRun()).toBe(1);
+    expect(await storedKeys(user)).toEqual(saved);
+  });
+
+  it("starts over from the beginning once it has reached the end", async () => {
+    const { user, saved } = await threeSavedPhotos();
+    await smallRun();
+    await smallRun(); // the third and last photo
+    const first = `receipts/${user}/00000000-0000-4000-8000-000000000000.jpg`;
+    await env.RECEIPTS.put(first, JPEG);
+
+    expect(await smallRun()).toBe(1);
+    expect(await storedKeys(user)).toEqual(saved);
+  });
+
+  it("goes through Vehicle photos at their own pace", async () => {
+    const { user } = await threeSavedPhotos();
+    const strays = ["1", "2", "3", "4", "5"].map((n) => `vehicle-photos/${user}/0000000${n}-0000-4000-8000-000000000000.jpg`);
+    for (const key of strays) await env.RECEIPTS.put(key, JPEG);
+    expect([await smallRun(), await smallRun(), await smallRun()]).toEqual([2, 2, 1]);
+  });
+
+  it("starts over when the saved place can't be listed from any more", async () => {
+    const { user } = await threeSavedPhotos();
+    const orphan = `receipts/${user}/00000000-0000-4000-8000-000000000000.jpg`;
+    await env.RECEIPTS.put(orphan, JPEG);
+    await smallRun();
+    await env.RECEIPTS.put(orphan, JPEG);
+    const broken = new Proxy(env.RECEIPTS, {
+      get(bucket, name) {
+        if (name === "list") {
+          return (o: R2ListOptions) => (o.cursor ? Promise.reject(new Error("invalid cursor")) : bucket.list(o));
+        }
+        const value = Reflect.get(bucket, name);
+        return typeof value === "function" ? value.bind(bucket) : value;
+      },
+    });
+    await cleanupOrphans(broken, env.DB, TOMORROW(), { pages: 1, pageSize: 2 }).catch(() => {});
+    await cleanupOrphans(broken, env.DB, TOMORROW(), { pages: 1, pageSize: 2 });
+    expect(await stored(orphan)).toBe(false);
   });
 });
 

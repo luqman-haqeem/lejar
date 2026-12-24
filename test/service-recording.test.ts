@@ -5,7 +5,7 @@ import { todayKL } from "../src/lib/dates";
 import { putReceipt } from "../src/receipts";
 import type { LineValues, ServiceFormValues, ServiceValues } from "../src/service-form";
 import { type PhotoChoice, type RecordingDeps, recordService, reviseService, TWIN_WINDOW_MS } from "../src/service-recording";
-import { makeUser, makeVehicle, seedServices } from "./helpers";
+import { makeUser, makeVehicle, seedPhotoUploads, seedServices } from "./helpers";
 
 const TODAY = "2026-11-18";
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 0xff, 0xd9]);
@@ -517,6 +517,72 @@ describe("a receipt photo on a new Service", () => {
       receiptKey: null,
     });
     expect(await listServices(env.DB, user, car.id)).toEqual([]);
+  });
+});
+
+describe("an Owner at the day's limit on photo uploads", () => {
+  const visit = form({ date: "2026-03-14", odometer_km: "52000", total: "150" });
+  const TOO_MANY = "You've attached a lot of photos today. Try again tomorrow.";
+
+  it("can store 60 a day, rejected forms included, and the 61st isn't stored", async () => {
+    const { user, car } = await owner();
+    await seedPhotoUploads(user, TODAY, 59);
+    const invalid = form({ date: "2099-01-01", odometer_km: "52000", total: "150" });
+    expect(await record(user, car, invalid, withFile(photo()))).toMatchObject({ kind: "rejected", reason: "invalid" });
+    const [key] = await storedKeys(user);
+
+    const outcome = await record(user, car, invalid, withFile(photo()));
+    expect(outcome).toEqual({
+      kind: "rejected",
+      reason: "photo_limit",
+      receiptKey: null,
+      errors: { photo: TOO_MANY, date: "The service date can't be in the future." },
+    });
+    expect(await storedKeys(user)).toEqual([key]);
+  });
+
+  it("can still save with a photo already uploaded, or with none", async () => {
+    const { user, car } = await owner();
+    const invalid = form({ date: "2099-01-01", odometer_km: "52000", total: "150" });
+    await seedPhotoUploads(user, TODAY, 59);
+    const rejected = await record(user, car, invalid, withFile(photo()));
+    const [key] = await storedKeys(user);
+    expect(rejected).toMatchObject({ kind: "rejected", receiptKey: key });
+
+    const id = await recorded(user, car, visit, withKey(key));
+    expect((await getService(env.DB, user, id))!.receipt_key).toBe(key);
+    expect(await storedKeys(user)).toEqual([key]);
+    await recorded(user, car, form({ date: "2026-03-15", odometer_km: "52100", total: "20" }));
+  });
+
+  it("keeps a Service's current photo on the form when its replacement is refused", async () => {
+    const { user, car } = await owner();
+    const id = await recorded(user, car, visit, withFile(photo()));
+    const [key] = await storedKeys(user);
+    await env.DB.prepare("UPDATE photo_uploads SET count = 60 WHERE user_id = ?").bind(user).run();
+
+    const outcome = await revise(user, car, id, visit, { postedKey: key, remove: false, file: photo() });
+    expect(outcome).toEqual({ kind: "rejected", reason: "photo_limit", receiptKey: key, errors: { photo: TOO_MANY } });
+    expect(await storedKeys(user)).toEqual([key]);
+  });
+
+  it("can't pass it by uploading several at once", async () => {
+    const { user, car } = await owner();
+    await seedPhotoUploads(user, TODAY, 58);
+    const invalid = form({ date: "2099-01-01", odometer_km: "52000", total: "150" });
+    await Promise.all(Array.from({ length: 5 }, () => record(user, car, invalid, withFile(photo()))));
+    expect(await storedKeys(user)).toHaveLength(2);
+  });
+
+  it("can upload again the next day, and doesn't hold up another Owner", async () => {
+    const { user, car } = await owner();
+    await seedPhotoUploads(user, "2026-11-17", 60);
+    await recorded(user, car, visit, withFile(photo()));
+
+    const full = await owner();
+    await seedPhotoUploads(full.user, TODAY, 60);
+    const other = await owner();
+    await recorded(other.user, other.car, visit, withFile(photo()));
   });
 });
 

@@ -22,6 +22,7 @@ async function deleteOwnerRows(db: D1Database, userId: number, purgeDistinctId: 
     "DELETE FROM categories WHERE user_id = ?1",
     "DELETE FROM reminder_devices WHERE user_id = ?1",
     "DELETE FROM reminder_runs WHERE user_id = ?1",
+    "DELETE FROM photo_uploads WHERE user_id = ?1",
     "DELETE FROM users WHERE id = ?1",
   ].map((sql) => db.prepare(sql).bind(userId));
   const queue =

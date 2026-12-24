@@ -46,7 +46,7 @@ function photoChoice(body: Body): PhotoChoice {
   };
 }
 
-const STATUS: Record<RejectReason, 200 | 400 | 413 | 415 | 422> = {
+const STATUS: Record<RejectReason, 200 | 400 | 413 | 415 | 422 | 429> = {
   invalid: 400,
   services_full: 400,
   confirm_km: 200,
@@ -54,6 +54,7 @@ const STATUS: Record<RejectReason, 200 | 400 | 413 | 415 | 422> = {
   photo_too_large: 413,
   photo_wrong_type: 415,
   photo_expired: 400,
+  photo_limit: 429,
 };
 
 /**

@@ -25,6 +25,9 @@ export const NEW_CATEGORY = "__new__";
 
 export const MAX_CATEGORY_NAME = 40;
 
+/** How many categories of their own an owner can have. */
+export const MAX_OWN_CATEGORIES = 100;
+
 /**
  * Why `name` can't be a category name, or null if it can: it's blank, too long, or already taken by a
  * built-in or one of `own` (ignoring case). The message reads on after "<label>: ".
