@@ -10,6 +10,7 @@ import {
   listVehicles,
   scanCapReached,
   scansLeft,
+  serviceCapReached,
   takeScan,
 } from "./db";
 import { scanPrefillOf } from "./scan-accuracy";
@@ -17,6 +18,7 @@ import { scanAccountKey } from "./scan-quota";
 import { scanReceipt } from "./openrouter";
 import { cleanupOrphans, deletePhoto, photoProblem, putReceipt, uploadTooLarge } from "./receipts";
 import { blankServiceForm, scanFormValues, serviceFormContext } from "./service-form";
+import { SERVICES_FULL } from "./service-recording";
 import { PhotoTooLarge } from "./views/PhotoTooLarge";
 import { SCAN_LIMIT_REACHED, ScanPage } from "./views/ScanPage";
 import { ServiceForm } from "./views/ServiceForm";
@@ -75,6 +77,9 @@ export function scanRoutes(aiFetch: typeof fetch = fetch) {
     if (!file) return page("Choose or take a photo of the receipt.", 400);
     const problem = photoProblem(file);
     if (problem) return page(problem.message, problem.status);
+    // With no room to save the Service, reading its receipt would only use up a scan.
+    const cap = await serviceCapReached(c.env.DB, userId, vehicle.id);
+    if (cap) return page(SERVICES_FULL[cap].services, 400);
     // Counted once the upload is acceptable, before anything is stored or sent: a scan counts even
     // if the AI then fails, which bounds the bill.
     if (!(await takeScan(c.env.DB, accountKey, c.get("today"), perUser, global))) {

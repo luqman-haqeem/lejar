@@ -389,6 +389,49 @@ describe("an Owner at a limit on new Services", () => {
     expect(await listOwnCategoryNames(env.DB, user)).toHaveLength(1);
   });
 
+  it("gives a double tap on the last one the saved Service, not a refusal", async () => {
+    const { user, car } = await owner();
+    await seedServices(car.id, 29, new Date().toISOString());
+    const outcomes = await Promise.all([1, 2].map(() => record(user, car, visit(), withFile(photo()))));
+    expect(outcomes.map((o) => o.kind).sort()).toEqual(["duplicate", "saved"]);
+    const saved = outcomes.find((o) => o.kind === "saved")!;
+    expect(outcomes.find((o) => o.kind === "duplicate")).toMatchObject({ serviceId: saved.serviceId });
+    expect(await storedKeys(user)).toContain((await getService(env.DB, user, saved.serviceId))!.receipt_key);
+  });
+
+  it("puts the earlier photo back on the form when a replacement loses the last place", async () => {
+    const { user, car } = await owner();
+    await seedServices(car.id, 29, new Date().toISOString());
+    const keys = [await putReceipt(env.RECEIPTS, user, photo()), await putReceipt(env.RECEIPTS, user, photo())];
+    const outcomes = await Promise.all(
+      keys.map((key, n) => record(user, car, visit(String(52000 + n)), { postedKey: key, remove: false, file: photo() })),
+    );
+    const loser = outcomes.findIndex((o) => o.kind === "rejected");
+    expect(outcomes[1 - loser].kind).toBe("saved");
+    expect(outcomes[loser]).toEqual(refused(DAY_FULL, keys[loser]));
+    expect(await storedKeys(user)).toContain(keys[loser]);
+  });
+
+  it("keeps the photo of the last one when it was saved but the database's reply was lost", async () => {
+    const { user, car } = await owner();
+    await seedServices(car.id, 29, new Date().toISOString());
+    const lossy = new Proxy(env.DB, {
+      get(db, name) {
+        if (name === "batch") {
+          return async (statements: D1PreparedStatement[]) => {
+            await db.batch(statements);
+            throw new Error("connection lost");
+          };
+        }
+        const value = Reflect.get(db, name);
+        return typeof value === "function" ? value.bind(db) : value;
+      },
+    });
+    await expect(record(user, car, visit(), withFile(photo()), { ...deps(), db: lossy })).rejects.toThrow("connection lost");
+    const [saved] = (await listServices(env.DB, user, car.id)).filter((s) => s.date === "2026-03-14");
+    expect(await storedKeys(user)).toEqual([(await getService(env.DB, user, saved.id))!.receipt_key]);
+  });
+
   it("can still edit a Service and replace its photo", async () => {
     const { user, car } = await owner();
     const id = await recorded(user, car, visit(), withFile(photo()));

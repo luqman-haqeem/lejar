@@ -28,7 +28,7 @@ export function ScanPage({
         )}
         <section class="empty">
           <h1>{SCAN_LIMIT_REACHED}</h1>
-          <p>Scans reset at midnight (Malaysia time). Logging by hand is never limited.</p>
+          <p>Scans reset at midnight (Malaysia time). You can still log services by hand.</p>
           <a class="button" href={manual}>
             Log a service by hand
           </a>

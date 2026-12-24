@@ -84,7 +84,7 @@ export type RevisionOutcome = Exclude<RecordingOutcome, { kind: "duplicate" }>;
 export const TWIN_WINDOW_MS = 60_000;
 
 /** Said when a cap on new Services is reached; the key is the form's heading. */
-const SERVICES_FULL: Record<ServiceCap, FormErrors> = {
+export const SERVICES_FULL: Record<ServiceCap, { services: string }> = {
   vehicle: { services: `A vehicle can have at most ${MAX_SERVICES_PER_VEHICLE} services. Delete one you no longer need first.` },
   day: { services: `You can record at most ${MAX_NEW_SERVICES_PER_DAY} services a day. Try again tomorrow.` },
 };
@@ -121,7 +121,11 @@ export async function recordService(
       if (!(e instanceof ServicesFull)) throw e;
       // Other Services saved at the same moment took the last room, after this one's new photo was stored.
       if (photo.file) await deletePhoto(deps.bucket, s.receipt_key);
-      const receiptKey = photo.file ? null : s.receipt_key;
+      // A second tap on Save can lose the last room to the first: that's the Service it saved, not a refusal.
+      const saved = await twinOf(s);
+      if (saved) return saved;
+      // The form goes back to the photo it had before the new one.
+      const receiptKey = !photo.file ? s.receipt_key : photo.remove ? null : photo.postedKey;
       return { kind: "rejected", reason: "services_full", errors: SERVICES_FULL[e.cap], receiptKey };
     }
   };

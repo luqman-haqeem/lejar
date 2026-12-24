@@ -405,8 +405,12 @@ export async function createService(
     const [inserted] = await batch;
     return inserted.results[0].id;
   } catch (e) {
+    // Only the insert's own refusal is a cap. After any other failure the service may even have been saved.
+    if (!(e instanceof Error && e.message.includes("NOT NULL constraint failed: services.vehicle_id"))) throw e;
     const cap = await serviceCapReached(db, userId, vehicleId, now);
-    throw cap ? new ServicesFull(cap) : e;
+    if (cap) throw new ServicesFull(cap);
+    // A service was deleted since the insert was refused, so there's room now.
+    return createService(db, userId, vehicleId, s);
   }
 }
 
