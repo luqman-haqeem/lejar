@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getService, listServices } from "../src/db";
 import { createApp } from "../src/index";
 import { cleanupOrphans } from "../src/receipts";
-import { makeUser, sessionHeaders } from "./helpers";
+import { makeUser, postForm, sessionHeaders } from "./helpers";
 
 const app = createApp({ now: () => new Date("2026-11-18T02:00:00Z") });
 
@@ -11,26 +11,25 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 0xff, 0xd9]);
 const photo = (bytes: Uint8Array = JPEG, type = "image/jpeg", name = "receipt.jpg") => new File([bytes], name, { type });
 
 async function addCar(userId: number): Promise<number> {
-  const res = await app.request(
-    "/vehicles",
-    { method: "POST", headers: await sessionHeaders(userId), body: new URLSearchParams({ type: "car", name: "Myvi" }) },
-    env,
-  );
+  const res = await postForm(app, "/vehicles", userId, { type: "car", name: "Myvi" });
   return Number(res.headers.get("location")!.match(/^\/vehicles\/(\d+)\?added=1$/)![1]);
 }
 
-/** Posts a multipart service form, like the browser does once a photo is attached. */
-async function postMultipart(path: string, userId: number, fields: Record<string, string | File>) {
+/**
+ * Posts a multipart form, like the browser does once a photo is attached. Pass `length` to send that as the
+ * Content-Length instead of the real one, or null to send none.
+ */
+async function postMultipart(path: string, userId: number, fields: Record<string, string | File>, length?: string | null) {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
   // Serialise it the way a browser sends it, Content-Length included.
   const encoded = new Request("https://kereta.test", { method: "POST", body: form });
   const body = await encoded.arrayBuffer();
-  const headers = {
+  const headers: Record<string, string> = {
     ...(await sessionHeaders(userId)),
     "content-type": encoded.headers.get("content-type")!,
-    "content-length": String(body.byteLength),
   };
+  if (length !== null) headers["content-length"] = length ?? String(body.byteLength);
   return app.request(path, { method: "POST", headers, body }, env);
 }
 
@@ -39,6 +38,28 @@ const visit = { date: "2026-03-14", odometer_km: "52000", total: "150" };
 async function storedKeys(userId: number): Promise<string[]> {
   return (await env.RECEIPTS.list({ prefix: `receipts/${userId}/` })).objects.map((o) => o.key);
 }
+
+describe("an upload that doesn't say how big it is", () => {
+  it.each([null, "", "lots", "-1", "1.5"])("is refused with 411 before anything is stored (Content-Length: %s)", async (length) => {
+    const user = await makeUser();
+    const car = await addCar(user);
+    const res = await postMultipart("/services", user, { vehicle_id: String(car), ...visit, photo: photo() }, length);
+    expect(res.status).toBe(411);
+    expect(await listServices(env.DB, user, car)).toEqual([]);
+    expect(await storedKeys(user)).toEqual([]);
+  });
+
+  it("is refused by every form that takes a photo", async () => {
+    const user = await makeUser();
+    const car = await addCar(user);
+    await postMultipart("/services", user, { vehicle_id: String(car), ...visit });
+    const [{ id }] = await listServices(env.DB, user, car);
+    for (const path of ["/scan", "/services", `/services/${id}`, "/vehicles", `/vehicles/${car}`]) {
+      const res = await postMultipart(path, user, { photo: photo() }, null);
+      expect([path, res.status]).toEqual([path, 411]);
+    }
+  });
+});
 
 describe("attaching a receipt photo", () => {
   it("stores the photo privately under the user's prefix and shows it on the service page", async () => {

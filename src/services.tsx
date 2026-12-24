@@ -2,13 +2,13 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import type { AppEnv } from "./app-types";
 import { seesDue } from "./sees-due";
-import { idOf, notFound } from "./http";
+import { idOf, notFound, refuseUploadSize } from "./http";
 import { deleteService, getService, getVehicle, listItems, type Vehicle } from "./db";
 import type { Body } from "./form";
 import { track } from "./analytics";
 import { inBackground } from "./background";
 import { carryScanPrefill, readScanPrefill, scanAccuracy } from "./scan-accuracy";
-import { deletePhoto, uploadTooLarge } from "./receipts";
+import { deletePhoto } from "./receipts";
 import { blankServiceForm, kmUnconfirmed, readServiceForm, serviceFormContext, serviceFormValuesOf } from "./service-form";
 import {
   type PhotoChoice,
@@ -18,7 +18,6 @@ import {
   recordService,
   reviseService,
 } from "./service-recording";
-import { PhotoTooLarge } from "./views/PhotoTooLarge";
 import { ServiceForm, type ServiceFormMode } from "./views/ServiceForm";
 import { ServiceView } from "./views/ServiceView";
 
@@ -91,9 +90,6 @@ async function unsaved(
   );
 }
 
-/** A form post too big to hold an acceptable photo is refused before it's read. */
-const tooLarge = (c: Context<AppEnv>) => c.html(<PhotoTooLarge />, 413);
-
 export function serviceRoutes() {
   const routes = new Hono<AppEnv>();
 
@@ -117,7 +113,8 @@ export function serviceRoutes() {
   });
 
   routes.post("/services", seesDue, async (c) => {
-    if (uploadTooLarge(c.req.raw)) return tooLarge(c);
+    const refused = refuseUploadSize(c);
+    if (refused) return refused;
     const userId = c.get("userId");
     const body = await c.req.parseBody();
     const vehicleId = idOf(body.vehicle_id);
@@ -169,7 +166,8 @@ export function serviceRoutes() {
   });
 
   routes.post("/services/:id{[0-9]+}", seesDue, async (c) => {
-    if (uploadTooLarge(c.req.raw)) return tooLarge(c);
+    const refused = refuseUploadSize(c);
+    if (refused) return refused;
     const owned = await ownedService(c);
     if (!owned) return notFound(c);
     const body = await c.req.parseBody();

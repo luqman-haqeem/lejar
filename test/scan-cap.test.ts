@@ -4,7 +4,7 @@ import { scansLeft, takeScan } from "../src/db";
 import { createApp } from "../src/index";
 import { runScheduled } from "../src/scheduled";
 import { signInUser } from "../src/users";
-import { makeUser, sessionHeaders } from "./helpers";
+import { makeUser, postForm, sessionHeaders } from "./helpers";
 
 // Each test uses its own far-future day so the all-users total isn't shared between tests.
 let day = 0;
@@ -88,11 +88,7 @@ describe("the scan limit in the app", () => {
   }
 
   async function addCar(app: ReturnType<typeof createApp>, capped: Cloudflare.Env, userId: number) {
-    const res = await app.request(
-      "/vehicles",
-      { method: "POST", headers: await sessionHeaders(userId), body: new URLSearchParams({ type: "car", name: "Myvi" }) },
-      capped,
-    );
+    const res = await postForm(app, "/vehicles", userId, { type: "car", name: "Myvi" }, capped);
     return Number(res.headers.get("location")!.match(/^\/vehicles\/(\d+)\?added=1$/)![1]);
   }
 

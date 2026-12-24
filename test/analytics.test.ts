@@ -4,7 +4,7 @@ import { analyticsId } from "../src/analytics";
 import { getService, listServices } from "../src/db";
 import { createApp } from "../src/index";
 import { fakeGoogle, signInThroughGoogle } from "./fake-google";
-import { makeUser, sessionHeaders } from "./helpers";
+import { makeUser, postForm, sessionHeaders } from "./helpers";
 
 // Usage analytics (issue #31, ADR 0002): events go out through an injected fetch standing in for
 // PostHog, with analytics switched on by a test key.
@@ -57,7 +57,7 @@ function setup({ reply, aiContent = READ }: { reply?: () => Response | Promise<R
 type App = ReturnType<typeof createApp>;
 
 async function post(app: App, path: string, user: number, fields: Record<string, string>, bindings = on) {
-  return app.request(path, { method: "POST", headers: await sessionHeaders(user), body: new URLSearchParams(fields) }, bindings);
+  return postForm(app, path, user, fields, bindings);
 }
 
 async function addCar(app: App, user: number, fields: Record<string, string> = {}, bindings = on): Promise<number> {

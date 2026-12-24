@@ -3,7 +3,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import type { AppEnv } from "./app-types";
 import { seesDue } from "./sees-due";
-import { notFound } from "./http";
+import { notFound, refuseUploadSize } from "./http";
 import {
   addReading,
   archiveVehicle,
@@ -34,8 +34,7 @@ import { dueSnapshot } from "./lib/due";
 import { oilChoiceDate, oilItems } from "./lib/last-oil";
 import { tyreCard } from "./lib/tyres";
 import { baselineKmProblem, checkOdometer } from "./odometer";
-import { deletePhoto, photoProblem, putVehiclePhoto, uploadTooLarge } from "./receipts";
-import { PhotoTooLarge } from "./views/PhotoTooLarge";
+import { deletePhoto, photoProblem, putVehiclePhoto } from "./receipts";
 import { formValuesOf, parseDetails, parseItems, readDetails, readItems } from "./vehicle-form";
 import { ArchivedVehicles } from "./views/ArchivedVehicles";
 import { EditVehicle, isAddFrom, NewVehicle } from "./views/VehicleForm";
@@ -45,9 +44,6 @@ import { type ReadingValues, VehicleHistory } from "./views/VehicleHistory";
 
 /** The photo file chosen on a vehicle form, if any. */
 const chosenPhoto = (body: Body) => (body.photo instanceof File && body.photo.size > 0 ? body.photo : null);
-
-/** A form post too big to hold an acceptable photo is refused before it's read. */
-const tooLarge = (c: Context<AppEnv>) => c.html(<PhotoTooLarge />, 413);
 
 /** Shown when the owner is at the cap; the key is the heading's id on both pages that can show it. */
 const VEHICLES_FULL: FormErrors = {
@@ -125,7 +121,8 @@ export function vehicleRoutes() {
   // The photo is stored only once the whole form is valid, so a failed submit leaves nothing behind
   // (the user picks it again).
   routes.post("/vehicles", seesDue, async (c) => {
-    if (uploadTooLarge(c.req.raw)) return tooLarge(c);
+    const refused = refuseUploadSize(c);
+    if (refused) return refused;
     const body = await c.req.parseBody();
     const from = isAddFrom(body.from) ? body.from : "profile";
     const values = readDetails(body);
@@ -250,7 +247,8 @@ export function vehicleRoutes() {
     const vehicle = await getVehicle(c.env.DB, userId, id);
     if (!vehicle) return notFound(c);
 
-    if (uploadTooLarge(c.req.raw)) return tooLarge(c);
+    const refused = refuseUploadSize(c);
+    if (refused) return refused;
     const body = await c.req.parseBody();
     // The type is fixed at creation: the schedule was seeded for it, and due-soon thresholds depend on it.
     const values = { details: { ...readDetails(body), type: vehicle.type }, items: readItems(body) };

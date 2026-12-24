@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { getService, listServices } from "../src/db";
 import { createApp } from "../src/index";
-import { itemsOf, makeUser, sessionHeaders } from "./helpers";
+import { itemsOf, makeUser, postForm, sessionHeaders } from "./helpers";
 
 const NOW = () => new Date("2026-11-18T02:00:00Z");
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9, 0xff, 0xd9]);
@@ -35,11 +35,7 @@ const READ = JSON.stringify({
 type App = ReturnType<typeof createApp>;
 
 async function addCar(app: App, userId: number, name = "Myvi"): Promise<number> {
-  const res = await app.request(
-    "/vehicles",
-    { method: "POST", headers: await sessionHeaders(userId), body: new URLSearchParams({ type: "car", name }) },
-    env,
-  );
+  const res = await postForm(app, "/vehicles", userId, { type: "car", name });
   return Number(res.headers.get("location")!.match(/^\/vehicles\/(\d+)\?added=1$/)![1]);
 }
 
@@ -141,11 +137,7 @@ describe("scanning a receipt", () => {
     expect(inputValue(html, "line.1.brand")).toBe("");
     expect(html).not.toMatch(/class="field unread"><span>(Brand|Spec|Warranty until)/);
 
-    const bikeRes = await app.request(
-      "/vehicles",
-      { method: "POST", headers: await sessionHeaders(user), body: new URLSearchParams({ type: "motorbike", name: "EX5" }) },
-      env,
-    );
+    const bikeRes = await postForm(app, "/vehicles", user, { type: "motorbike", name: "EX5" });
     const bike = Number(bikeRes.headers.get("location")!.match(/^\/vehicles\/(\d+)/)![1]);
     const leftRight = reply.replace('"Front"', '"Front left"');
     const { app: app2 } = appReplying(leftRight);
@@ -170,15 +162,7 @@ describe("scanning a receipt", () => {
     await scan(app, user, { vehicle: String(car), photo: photo() });
     const [key] = await storedKeys(user);
 
-    const res = await app.request(
-      "/services",
-      {
-        method: "POST",
-        headers: await sessionHeaders(user),
-        body: new URLSearchParams({ vehicle_id: String(car), receipt_key: key, date: "2026-09-02", odometer_km: "52310", total: "245" }),
-      },
-      env,
-    );
+    const res = await postForm(app, "/services", user, { vehicle_id: String(car), receipt_key: key, date: "2026-09-02", odometer_km: "52310", total: "245" });
     expect(res.status).toBe(302);
     const [{ id }] = await listServices(env.DB, user, car);
     expect((await getService(env.DB, user, id))?.receipt_key).toBe(key);
@@ -192,27 +176,19 @@ describe("scanning a receipt", () => {
     for (const n of [0, 1, 2]) expect(html).toContain(`name="line.${n}.remove"`);
     expect(html).not.toContain('name="line.3.remove"');
 
-    const res = await app.request(
-      "/services",
-      {
-        method: "POST",
-        headers: await sessionHeaders(user),
-        body: new URLSearchParams({
-          vehicle_id: String(car),
-          date: "2026-09-02",
-          odometer_km: "52310",
-          total: "245.00",
-          "line.0.description": "Minyak hitam 4L",
-          "line.0.cost": "180.00",
-          "line.1.description": "Penapis minyak",
-          "line.1.cost": "30.00",
-          "line.1.remove": "1",
-          "line.2.description": "Wiper blade",
-          "line.2.cost": "",
-        }),
-      },
-      env,
-    );
+    const res = await postForm(app, "/services", user, {
+      vehicle_id: String(car),
+      date: "2026-09-02",
+      odometer_km: "52310",
+      total: "245.00",
+      "line.0.description": "Minyak hitam 4L",
+      "line.0.cost": "180.00",
+      "line.1.description": "Penapis minyak",
+      "line.1.cost": "30.00",
+      "line.1.remove": "1",
+      "line.2.description": "Wiper blade",
+      "line.2.cost": "",
+    });
     expect(res.status).toBe(302);
     const [{ id }] = await listServices(env.DB, user, car);
     const service = await getService(env.DB, user, id);
@@ -328,16 +304,15 @@ describe("categories on a scanned receipt", () => {
     );
     const user = await makeUser();
     const car = await addCar(app, user);
-    const headers = await sessionHeaders(user);
-    const own = new URLSearchParams({
+    const own = {
       vehicle_id: String(car),
       date: "2026-08-01",
       odometer_km: "50000",
       "line.0.description": "Dashcam fitting",
       "line.0.category": "__new__",
       "line.0.new_category": "Dashcam",
-    });
-    expect((await app.request("/services", { method: "POST", headers, body: own }, env)).status).toBe(302);
+    };
+    expect((await postForm(app, "/services", user, own)).status).toBe(302);
     const html = await (await scan(app, user, { vehicle: String(car), photo: photo() })).text();
     expect(html).toContain('<option value="Dashcam">Dashcam</option>');
     expect(selectedValue(html, "line.0.category")).toBe("");

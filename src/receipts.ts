@@ -24,9 +24,14 @@ export function photoProblem(file: File): PhotoProblem | null {
 
 export const PHOTO_TOO_LARGE: PhotoProblem = { status: 413, message: "Photo too large" };
 
-/** True when the request says it's bigger than any acceptable photo upload. */
-export function uploadTooLarge(req: Request): boolean {
-  return Number(req.headers.get("content-length") ?? 0) > MAX_UPLOAD_REQUEST_BYTES;
+/**
+ * The status to refuse an upload with before its body is read, or null to go ahead: 413 when it says it's bigger
+ * than any acceptable photo upload, 411 when it doesn't say how big it is (browsers always do for a form).
+ */
+export function uploadSizeProblem(req: Request): 411 | 413 | null {
+  const length = req.headers.get("content-length") ?? "";
+  if (!/^\d+$/.test(length)) return 411;
+  return Number(length) > MAX_UPLOAD_REQUEST_BYTES ? 413 : null;
 }
 
 const PREFIX = "receipts/";

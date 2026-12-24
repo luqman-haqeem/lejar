@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/index";
 import { signInUser } from "../src/users";
-import { makeUser, sessionHeaders } from "./helpers";
+import { formPostInit, makeUser, sessionHeaders } from "./helpers";
 
 const app = createApp();
 
@@ -37,7 +37,7 @@ describe("a session needs a living Owner", () => {
     const { userId, headers } = await deletedOwnerHeaders();
     const res = await app.request(
       "/vehicles",
-      { method: "POST", headers, body: new URLSearchParams({ type: "car", name: "Myvi" }) },
+      formPostInit(headers, { type: "car", name: "Myvi" }),
       env,
     );
     expectSentToLoginWithCookieCleared(res);
