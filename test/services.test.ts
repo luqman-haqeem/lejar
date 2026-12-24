@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { getService, listReadings, listServices, vehicleDueData } from "../src/db";
 import { createApp } from "../src/index";
-import { itemsOf, makeUser, postForm, sessionHeaders } from "./helpers";
+import { itemsOf, makeUser, postForm, seedReadings, seedServices, sessionHeaders } from "./helpers";
 
 const app = createApp();
 const post = (path: string, userId: number, fields: Record<string, string>) => postForm(app, path, userId, fields);
@@ -212,6 +212,43 @@ describe("odometer readings that don't fit", () => {
     const sameDayTrip = await post(`/vehicles/${car}/readings`, user, { date: "2026-06-01", km: "49900" });
     expect(sameDayTrip.status).toBe(302);
     expect((await post(`/vehicles/${car}/readings`, user, { date: "2026-06-01", km: "50001" })).status).toBe(422);
+  });
+});
+
+describe("at a storage limit", () => {
+  it("refuses another service that day, keeping what was typed", async () => {
+    const user = await makeUser();
+    const car = await addCar(user);
+    await seedServices(car, 30, new Date().toISOString());
+    const res = await logService(user, car, { date: "2026-03-14", odometer_km: "52000", total: "85", workshop: "Bengkel Ah Seng" });
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain('<a href="#f-services">You can record at most 30 services a day. Try again tomorrow.</a>');
+    expect(html).toContain('id="f-services"');
+    expect(html).toContain('value="Bengkel Ah Seng"');
+    expect(await listServices(env.DB, user, car)).toHaveLength(30);
+  });
+
+  it("refuses a vehicle's 1,001st manual reading, until one is deleted; other vehicles still take one", async () => {
+    const user = await makeUser();
+    const [car, other] = [await addCar(user), await addCar(user, "Axia")];
+    // A service's own reading isn't one of the 1,000.
+    await logged(user, car, { date: "2025-01-01", odometer_km: "1000", total: "85" });
+    await seedReadings(car, 999);
+    const add = (vehicle: number) => post(`/vehicles/${vehicle}/readings`, user, { date: "2026-07-01", km: "50500" });
+    expect((await add(car)).status).toBe(302);
+
+    const res = await add(car);
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain("A vehicle can have at most 1,000 odometer readings. Delete one you no longer need first.");
+    expect(html).toContain('value="50500"');
+    const readings = await listReadings(env.DB, user, car);
+    expect(readings).toHaveLength(1001);
+    expect((await add(other)).status).toBe(302);
+
+    await post(`/readings/${readings.find((r) => r.source === "manual")!.id}/delete`, user, {});
+    expect((await add(car)).status).toBe(302);
   });
 });
 

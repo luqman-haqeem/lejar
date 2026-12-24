@@ -12,6 +12,11 @@ export function todayKL(now: Date = new Date()): string {
   return KL_DATE.format(now);
 }
 
+/** The moment today began in Asia/Kuala_Lumpur, as a UTC timestamp like those in `created_at`. */
+export function dayStartKL(now: Date = new Date()): string {
+  return new Date(`${todayKL(now)}T00:00:00+08:00`).toISOString();
+}
+
 export function fmtDate(iso: string): string {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;

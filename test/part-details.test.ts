@@ -129,6 +129,22 @@ describe("part details on a service line", () => {
     expect(await listServices(env.DB, user, car)).toEqual([]);
   });
 
+  it("refuses a spec that's too long, without taking long over it", async () => {
+    const user = await makeUser();
+    const car = await addVehicle(user);
+
+    const start = performance.now();
+    const res = await post("/services", user, {
+      ...visit(car),
+      "line.0.description": "Tyres",
+      "line.0.spec": `205${" ".repeat(50_000)}x`,
+    });
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("Tyres: keep the spec to 200 characters.");
+    expect(await listServices(env.DB, user, car)).toEqual([]);
+  });
+
   it("offers motorbikes only All, Front and Rear", async () => {
     const user = await makeUser();
     const bike = await addVehicle(user, "motorbike");

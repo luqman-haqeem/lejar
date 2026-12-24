@@ -64,3 +64,23 @@ export async function startSchedule(vehicleId: number, date = "2026-10-01") {
   const items = await itemsOf(vehicleId);
   await env.DB.prepare("UPDATE service_items SET baseline_date = ? WHERE id = ?").bind(date, items.at(-1)!.id).run();
 }
+
+/** Gives a vehicle `count` plain Services created at `createdAt`, straight in the database. */
+export async function seedServices(vehicleId: number, count: number, createdAt: string) {
+  await env.DB.prepare(
+    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+     INSERT INTO services (vehicle_id, date, total_sen, created_at) SELECT ?, '2025-01-01', 100, ? FROM n`,
+  )
+    .bind(count, vehicleId, createdAt)
+    .run();
+}
+
+/** Gives a vehicle `count` manual Odometer readings of 1,000 km, straight in the database. */
+export async function seedReadings(vehicleId: number, count: number) {
+  await env.DB.prepare(
+    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+     INSERT INTO odometer_readings (vehicle_id, date, km, source) SELECT ?, '2025-01-01', 1000, 'manual' FROM n`,
+  )
+    .bind(count, vehicleId)
+    .run();
+}
