@@ -7,7 +7,7 @@ import { cleanupCursor, referencedPhotoKeys, saveCleanupCursor } from "./db";
 // serves photos to their owner through /receipts/... and /vehicle-photos/....
 
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
-/** Said when an Owner has uploaded MAX_PHOTO_UPLOADS_PER_DAY photos: nothing more is stored until tomorrow. */
+/** Said when an Owner has uploaded MAX_PHOTO_UPLOADS_PER_DAY photos on Service and vehicle forms today. */
 export const PHOTO_LIMIT_REACHED = "You've attached a lot of photos today. Try again tomorrow.";
 /** A form post bigger than this can't hold an acceptable photo, so it's refused before parsing. */
 export const MAX_UPLOAD_REQUEST_BYTES = MAX_PHOTO_BYTES + 256 * 1024;
@@ -139,6 +139,8 @@ export async function cleanupOrphans(
       await saveCleanupCursor(db, prefix, null);
       throw e;
     }
+    // Saved before the deletes below, so photos that fail to delete can't hold up the rest: they're tried again once
+    // the listing comes round to them.
     await saveCleanupCursor(db, prefix, next);
   }
   if (old.length === 0) return 0;

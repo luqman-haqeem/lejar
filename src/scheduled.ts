@@ -10,8 +10,8 @@ export type ScheduledDeps = { pushFetch?: typeof fetch; analyticsFetch?: typeof 
 
 /**
  * One cron run (wrangler.jsonc): the morning's Reminders, and alongside them the PostHog purge of deleted Owners
- * and the pruning of past days' scan (ADR 0005) and photo upload counts. They run side by side, and a failure of either of those
- * two is logged here so it never reaches Reminders.
+ * and the pruning of past days' counts of scans (ADR 0005) and photo uploads. They run side by side, and a failure
+ * of either of those two is logged here so it never reaches Reminders.
  */
 export async function runScheduled(env: Env, now: Date, { pushFetch = fetch, analyticsFetch = fetch }: ScheduledDeps = {}) {
   const send = reminderSender(env.DB, { vapid: vapidOf(env), origin: env.APP_ORIGIN, fetchFn: pushFetch, now });

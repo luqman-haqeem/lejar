@@ -7,7 +7,7 @@ import { fmtRM } from "./lib/money";
 // Data export (GLOSSARY.md): a ZIP of everything an Owner entered, streamed so memory use doesn't grow
 // with the number of photos. data.json is shaped like the domain rather than the tables, with amounts and
 // km written as the app shows them; photos sit under photos/receipts/ and photos/vehicles/. Usage
-// analytics and internal bookkeeping (scan usage, reminder marks, devices and runs) are left out.
+// analytics and internal bookkeeping (scan and photo upload counts, reminder marks, devices and runs) are left out.
 
 const RECEIPTS_DIR = "photos/receipts/";
 const VEHICLES_DIR = "photos/vehicles/";
