@@ -299,7 +299,7 @@ describe("the same new-Service form sent twice without a receipt", () => {
 
 describe("an Owner at a limit on new Services", () => {
   const DAY_FULL = "You can record at most 30 services a day. Try again tomorrow.";
-  const VEHICLE_FULL = "A vehicle can have at most 500 services.";
+  const VEHICLE_FULL = "A vehicle can have at most 500 services. Delete one you no longer need first.";
   const LONG_AGO = "2026-01-05T04:00:00.000Z";
   const visit = (km = "52000") => form({ date: "2026-03-14", odometer_km: km, total: "200" }, [{ description: "Engine oil", cost: "200" }]);
   const refused = (message: string, receiptKey: string | null = null) => ({

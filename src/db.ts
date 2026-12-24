@@ -1,4 +1,4 @@
-import { todayKL } from "./lib/dates";
+import { dayStartKL } from "./lib/dates";
 import type { LastDone } from "./lib/due";
 import { groupBy } from "./lib/group-by";
 import { TEMPLATES, type VehicleType } from "./lib/templates";
@@ -335,9 +335,6 @@ const VEHICLE_SERVICES = "(SELECT count(*) FROM services WHERE vehicle_id = ?)";
 const OWNER_SERVICES_SINCE = `(SELECT count(*) FROM services
   WHERE vehicle_id IN (SELECT id FROM vehicles WHERE user_id = ?) AND created_at >= ?)`;
 
-/** When `now`'s Malaysia date began, in the form `created_at` is stored in. */
-const dayStart = (now: Date) => new Date(`${todayKL(now)}T00:00:00+08:00`).toISOString();
-
 /** The cap that stops another Service being added to the owner's vehicle now, or null if there's room. */
 export async function serviceCapReached(
   db: D1Database,
@@ -347,7 +344,7 @@ export async function serviceCapReached(
 ): Promise<ServiceCap | null> {
   const n = await db
     .prepare(`SELECT ${VEHICLE_SERVICES} AS vehicle, ${OWNER_SERVICES_SINCE} AS day`)
-    .bind(vehicleId, userId, dayStart(now))
+    .bind(vehicleId, userId, dayStartKL(now))
     .first<Record<ServiceCap, number>>();
   if (n!.vehicle >= MAX_SERVICES_PER_VEHICLE) return "vehicle";
   return n!.day >= MAX_NEW_SERVICES_PER_DAY ? "day" : null;
@@ -380,7 +377,7 @@ export async function createService(
         vehicleId,
         MAX_SERVICES_PER_VEHICLE,
         userId,
-        dayStart(now),
+        dayStartKL(now),
         MAX_NEW_SERVICES_PER_DAY,
         vehicleId,
         s.date,

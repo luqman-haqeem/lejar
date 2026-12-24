@@ -85,7 +85,7 @@ export const TWIN_WINDOW_MS = 60_000;
 
 /** Said when a cap on new Services is reached; the key is the form's heading. */
 const SERVICES_FULL: Record<ServiceCap, FormErrors> = {
-  vehicle: { services: `A vehicle can have at most ${MAX_SERVICES_PER_VEHICLE} services.` },
+  vehicle: { services: `A vehicle can have at most ${MAX_SERVICES_PER_VEHICLE} services. Delete one you no longer need first.` },
   day: { services: `You can record at most ${MAX_NEW_SERVICES_PER_DAY} services a day. Try again tomorrow.` },
 };
 
