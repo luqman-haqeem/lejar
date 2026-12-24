@@ -1,13 +1,18 @@
 import {
   createService,
   type LineInput,
+  MAX_NEW_SERVICES_PER_DAY,
+  MAX_SERVICES_PER_VEHICLE,
   recentTwin,
   listItems,
   listOwnCategoryNames,
   receiptKeyInUse,
   type Service,
+  type ServiceCap,
+  serviceCapReached,
   type ServiceInput,
   type ServiceItem,
+  ServicesFull,
   serviceWithReceipt,
   updateService,
   type Vehicle,
@@ -27,6 +32,7 @@ import { kmUnconfirmed, MAX_LINES, MAX_NOTES, type ServiceFormValues } from "./s
  * run in a fixed order: the receipt photo is settled first (a new one is stored straight away, so it
  * survives the form coming back with errors), then the values are parsed, a blank km must be confirmed,
  * and the km must fit the vehicle's other readings. Only then is anything written to the database.
+ * A new Service the Owner has no room for is refused before all that, so its photo is never stored.
  */
 
 export type RecordingDeps = {
@@ -48,6 +54,7 @@ export type PhotoChoice = {
 
 export type RejectReason =
   | "invalid"
+  | "services_full"
   | "confirm_km"
   | "odometer_conflict"
   | "photo_too_large"
@@ -76,6 +83,12 @@ export type RevisionOutcome = Exclude<RecordingOutcome, { kind: "duplicate" }>;
 /** How recently a Service with the same details must have been saved to count as the same form sent again. */
 export const TWIN_WINDOW_MS = 60_000;
 
+/** Said when a cap on new Services is reached; the key is the form's heading. */
+const SERVICES_FULL: Record<ServiceCap, FormErrors> = {
+  vehicle: { services: `A vehicle can have at most ${MAX_SERVICES_PER_VEHICLE} services.` },
+  day: { services: `You can record at most ${MAX_NEW_SERVICES_PER_DAY} services a day. Try again tomorrow.` },
+};
+
 /** Records a new Service on the Owner's vehicle. */
 export async function recordService(
   deps: RecordingDeps,
@@ -90,15 +103,29 @@ export async function recordService(
     const saved = await serviceWithReceipt(deps.db, userId, photo.postedKey);
     if (saved) return { kind: "duplicate", serviceId: saved.id, vehicleId: saved.vehicle_id };
   }
-  return settle(deps, userId, vehicle, values, photo, today, null, async (s) => {
-    // The same form sent again with no receipt (a retry, or back and Save again): the Service it saved,
-    // when one with the same details was saved moments ago.
+  // The same form sent again with no receipt (a retry, or back and Save again): the Service it saved,
+  // when one with the same details was saved moments ago.
+  const twinOf = async (s: ParsedService) => {
     const since = new Date(Date.now() - TWIN_WINDOW_MS).toISOString();
     const twin = await recentTwin(deps.db, userId, vehicle.id, s, since);
-    if (twin !== null) return { kind: "duplicate", serviceId: twin, vehicleId: vehicle.id };
-    const id = await createService(deps.db, userId, vehicle.id, s);
-    return id === null ? { kind: "not_found" } : { kind: "saved", serviceId: id };
-  });
+    return twin === null ? null : ({ kind: "duplicate", serviceId: twin, vehicleId: vehicle.id } as const);
+  };
+  const cap = await serviceCapReached(deps.db, userId, vehicle.id);
+  const save = async (s: ServiceInput): Promise<RecordingOutcome> => {
+    const twin = await twinOf(s);
+    if (twin) return twin;
+    try {
+      const id = await createService(deps.db, userId, vehicle.id, s);
+      return id === null ? { kind: "not_found" } : { kind: "saved", serviceId: id };
+    } catch (e) {
+      if (!(e instanceof ServicesFull)) throw e;
+      // Other Services saved at the same moment took the last room, after this one's new photo was stored.
+      if (photo.file) await deletePhoto(deps.bucket, s.receipt_key);
+      const receiptKey = photo.file ? null : s.receipt_key;
+      return { kind: "rejected", reason: "services_full", errors: SERVICES_FULL[e.cap], receiptKey };
+    }
+  };
+  return settle(deps, userId, vehicle, values, photo, today, null, save, cap && { errors: SERVICES_FULL[cap], twinOf });
 }
 
 /** Saves an edit to the Owner's Service; a replaced or removed photo is deleted once the edit is saved. */
@@ -120,7 +147,12 @@ export async function reviseService(
 
 type Unsaved = Extract<RecordingOutcome, { kind: "not_found" | "rejected" }>;
 
-/** The pipeline both share: checks everything, in order, then calls `save`. */
+type ParsedService = Omit<ServiceInput, "receipt_key">;
+
+/**
+ * The pipeline both share: checks everything, in order, then calls `save`. With `full` set there's no room
+ * for a new Service: nothing is stored or saved, unless `twinOf` finds this same form already was.
+ */
 async function settle<Saved extends RecordingOutcome>(
   deps: RecordingDeps,
   userId: number,
@@ -130,6 +162,7 @@ async function settle<Saved extends RecordingOutcome>(
   today: string,
   editing: Pick<Service, "id" | "receipt_key"> | null,
   save: (s: ServiceInput) => Promise<Saved>,
+  full: { errors: FormErrors; twinOf: (s: ParsedService) => Promise<Saved | null> } | null = null,
 ): Promise<Saved | Unsaved> {
   const [items, own] = await Promise.all([listItems(deps.db, userId, vehicle.id), listOwnCategoryNames(deps.db, userId)]);
   // Tagging a line with a schedule item that isn't this vehicle's is treated like any other id that
@@ -137,12 +170,16 @@ async function settle<Saved extends RecordingOutcome>(
   const itemIds = new Set(items.map((i) => String(i.id)));
   if (values.lines.some((l) => l.item !== "" && !itemIds.has(l.item))) return { kind: "not_found" };
 
-  const attached = await attachPhoto(deps, userId, photo, editing?.receipt_key ?? null);
+  const attached = await attachPhoto(deps, userId, full ? { ...photo, file: null } : photo, editing?.receipt_key ?? null);
   if (attached.kind === "not_found") return attached;
 
   const parsed = parseServiceForm(values, items, today, vehicle.type, own);
   const reject = (reason: RejectReason, errors: FormErrors, receiptKey = attached.key) =>
     ({ kind: "rejected", reason, errors, receiptKey }) as const;
+  if (full) {
+    const twin = parsed.ok ? await full.twinOf(parsed.value) : null;
+    return twin ?? reject("services_full", { ...full.errors, ...(parsed.ok ? {} : parsed.errors) });
+  }
   if (attached.kind === "problem") {
     return reject(attached.reason, { photo: attached.message, ...(parsed.ok ? {} : parsed.errors) });
   }
@@ -207,7 +244,7 @@ function parseServiceForm(
   today: string,
   vehicleType: VehicleType,
   ownCategories: readonly string[],
-): Parsed<Omit<ServiceInput, "receipt_key">> {
+): Parsed<ParsedService> {
   const errors: FormErrors = {};
 
   const date = v.date === "" ? null : parseDateInput(v.date);

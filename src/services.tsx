@@ -49,6 +49,7 @@ function photoChoice(body: Body): PhotoChoice {
 
 const STATUS: Record<RejectReason, 200 | 400 | 413 | 415 | 422> = {
   invalid: 400,
+  services_full: 400,
   confirm_km: 200,
   odometer_conflict: 422,
   photo_too_large: 413,

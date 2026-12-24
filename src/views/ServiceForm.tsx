@@ -350,7 +350,7 @@ export function ServiceForm({
           {vehicle.name}
         </a>
       </p>
-      <h1>{isNew ? "Log a service" : "Edit service"}</h1>
+      <h1 id={fieldId("services")} tabindex={-1}>{isNew ? "Log a service" : "Edit service"}</h1>
       {saved && (
         <p class="notice" role="status">
           Saved. Add the next one.

@@ -6,7 +6,7 @@ import { fmtKm, fmtServiceKm } from "../lib/km";
 import { fmtOptionalRM, fmtRM } from "../lib/money";
 import { hasPartDetails, partSummary } from "../lib/parts";
 import type { TyreCard } from "../lib/tyres";
-import { ErrorSummary, Field } from "./fields";
+import { ErrorSummary, Field, fieldId } from "./fields";
 import { Cover, ScheduleList } from "./Dashboard";
 import type { DueSnapshot } from "../lib/due";
 import { BackIcon } from "./icons";
@@ -156,7 +156,7 @@ export function VehicleHistory({
       )}
 
       <section id="odometer">
-        <h2>Add odometer reading</h2>
+        <h2 id={fieldId("readings")} tabindex={-1}>Add odometer reading</h2>
         <ErrorSummary errors={errors} />
         <form method="post" action={`/vehicles/${vehicle.id}/readings`} class="vehicle-form">
           <div class="pair">
