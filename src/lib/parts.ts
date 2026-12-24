@@ -4,7 +4,12 @@ import type { ServiceLine } from "../db";
 import { fmtDate } from "./dates";
 import type { VehicleType } from "./templates";
 
-const TYRE_SIZE = /^(\d{3})\s*[/ ]?\s*(\d{2})\s*[/ ]?\s*R?\s*(\d{2})(?:\s*(\d{2,3}[A-Z]))?$/;
+// Matched against single-spaced text. No separator can match the same spaces in more than one way, so a
+// near miss fails fast instead of backtracking.
+const TYRE_SIZE = /^(\d{3}) ?(?:\/ ?)?(\d{2}) ?(?:\/ ?)?(?:R ?)?(\d{2})(?: ?(\d{2,3}[A-Z]))?$/;
+
+/** Longer than any tyre size, even one typed with spaces around every part. */
+const MAX_TYRE_SIZE_LENGTH = 30;
 
 /**
  * A spec that looks like a tyre size, written the standard way ("2055516" → "205/55 R16", keeping a
@@ -12,7 +17,8 @@ const TYRE_SIZE = /^(\d{3})\s*[/ ]?\s*(\d{2})\s*[/ ]?\s*R?\s*(\d{2})(?:\s*(\d{2,
  */
 export function formatPartSpec(spec: string): string {
   const s = spec.trim();
-  const m = s.toUpperCase().match(TYRE_SIZE);
+  if (s.length > MAX_TYRE_SIZE_LENGTH) return s;
+  const m = s.replace(/\s+/g, " ").toUpperCase().match(TYRE_SIZE);
   if (!m) return s;
   return `${m[1]}/${m[2]} R${m[3]}${m[4] ? ` ${m[4]}` : ""}`;
 }
