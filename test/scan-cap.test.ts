@@ -4,7 +4,7 @@ import { scansLeft, takeScan } from "../src/db";
 import { createApp } from "../src/index";
 import { runScheduled } from "../src/scheduled";
 import { signInUser } from "../src/users";
-import { makeUser, sessionHeaders } from "./helpers";
+import { makeUser, seedServices, sessionHeaders } from "./helpers";
 
 // Each test uses its own far-future day so the all-users total isn't shared between tests.
 let day = 0;
@@ -136,6 +136,20 @@ describe("the scan limit in the app", () => {
     const page = await scanPage(app, capped, user);
     expect(page).toContain("Daily scan limit reached — you can still log manually");
     expect(page).not.toContain('name="photo"');
+  });
+
+  it("doesn't read a receipt, or count a scan, when there's no room for another Service", async () => {
+    const { app, calls, capped } = setup();
+    const user = await makeUser();
+    const car = await addCar(app, capped, user);
+    await seedServices(car, 30, new Date().toISOString());
+    const res = await scan(app, capped, user, car, new File([JPEG], "r.jpg", { type: "image/jpeg" }));
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain("You can record at most 30 services a day. Try again tomorrow.");
+    expect(html).toContain("2 scans left today");
+    expect(calls).toHaveLength(0);
+    expect(await stored(user)).toBe(0);
   });
 
   it("doesn't count uploads rejected for size or type", async () => {

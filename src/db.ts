@@ -1,3 +1,4 @@
+import { dayStartKL } from "./lib/dates";
 import type { LastDone } from "./lib/due";
 import { groupBy } from "./lib/group-by";
 import { TEMPLATES, type VehicleType } from "./lib/templates";
@@ -74,6 +75,17 @@ export const MAX_VEHICLES = 20;
 
 /** Thrown by `createVehicle`, which has added nothing, when the owner already has MAX_VEHICLES. */
 export class VehiclesFull extends Error {}
+
+// Far above real use (a vehicle gets a handful of Services a year): these only bound what one owner can store.
+
+/** How many Services a vehicle can have. */
+export const MAX_SERVICES_PER_VEHICLE = 500;
+
+/** How many manual Odometer readings a vehicle can have; a Service's own reading doesn't count. */
+export const MAX_READINGS_PER_VEHICLE = 1000;
+
+/** How many Services an owner can add in a Malaysia day, over all their vehicles. */
+export const MAX_NEW_SERVICES_PER_DAY = 30;
 
 /**
  * Inserts the vehicle and seeds its schedule from the template for its type. The cap is checked in the insert
@@ -307,10 +319,42 @@ function insertLines(db: D1Database, serviceId: number | null, vehicleId: number
   );
 }
 
+/** Which cap on new Services is reached: the vehicle's, or the owner's for the day. */
+export type ServiceCap = "vehicle" | "day";
+
+/** Thrown by `createService`, which has written nothing, when a cap on new Services is reached. */
+export class ServicesFull extends Error {
+  constructor(readonly cap: ServiceCap) {
+    super();
+  }
+}
+
+/** The vehicle's Services. Binds (vehicleId). */
+const VEHICLE_SERVICES = "(SELECT count(*) FROM services WHERE vehicle_id = ?)";
+/** The owner's Services created since a moment, on archived vehicles too. Binds (userId, since). */
+const OWNER_SERVICES_SINCE = `(SELECT count(*) FROM services
+  WHERE vehicle_id IN (SELECT id FROM vehicles WHERE user_id = ?) AND created_at >= ?)`;
+
+/** The cap that stops another Service being added to the owner's vehicle now, or null if there's room. */
+export async function serviceCapReached(
+  db: D1Database,
+  userId: number,
+  vehicleId: number,
+  now = new Date(),
+): Promise<ServiceCap | null> {
+  const n = await db
+    .prepare(`SELECT ${VEHICLE_SERVICES} AS vehicle, ${OWNER_SERVICES_SINCE} AS day`)
+    .bind(vehicleId, userId, dayStartKL(now))
+    .first<Record<ServiceCap, number>>();
+  if (n!.vehicle >= MAX_SERVICES_PER_VEHICLE) return "vehicle";
+  return n!.day >= MAX_NEW_SERVICES_PER_DAY ? "day" : null;
+}
+
 /**
  * Writes the service, its lines, its odometer reading (if it has a km) and any new own categories in
  * one batch.
- * Returns the new id, or null (writing nothing) if the vehicle isn't the user's.
+ * Returns the new id, or null (writing nothing) if the vehicle isn't the user's. The caps are checked in the
+ * insert itself, so Services added at the same moment can't all slip past them.
  */
 export async function createService(
   db: D1Database,
@@ -319,13 +363,31 @@ export async function createService(
   s: ServiceInput,
 ): Promise<number | null> {
   if (!(await getVehicle(db, userId, vehicleId))) return null;
-  const [inserted] = await db.batch<{ id: number }>([
+  const now = new Date();
+  // At a cap the vehicle id comes out NULL, which the column refuses, so the whole batch rolls back. Inserting no
+  // row instead would let the statements after it run, and put these lines on the vehicle's previous service.
+  const batch = db.batch<{ id: number }>([
     db
       .prepare(
         `INSERT INTO services (vehicle_id, date, odometer_km, workshop, total_sen, notes, receipt_key, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+         VALUES (CASE WHEN ${VEHICLE_SERVICES} < ? AND ${OWNER_SERVICES_SINCE} < ? THEN ? END, ?, ?, ?, ?, ?, ?, ?)
+         RETURNING id`,
       )
-      .bind(vehicleId, s.date, s.odometer_km, s.workshop, s.total_sen, s.notes, s.receipt_key, new Date().toISOString()),
+      .bind(
+        vehicleId,
+        MAX_SERVICES_PER_VEHICLE,
+        userId,
+        dayStartKL(now),
+        MAX_NEW_SERVICES_PER_DAY,
+        vehicleId,
+        s.date,
+        s.odometer_km,
+        s.workshop,
+        s.total_sen,
+        s.notes,
+        s.receipt_key,
+        now.toISOString(),
+      ),
     ...insertLines(db, null, vehicleId, s.lines),
     ...(s.odometer_km === null
       ? []
@@ -339,7 +401,17 @@ export async function createService(
         ]),
     ...insertOwnCategories(db, userId, s.new_categories),
   ]);
-  return inserted.results[0].id;
+  try {
+    const [inserted] = await batch;
+    return inserted.results[0].id;
+  } catch (e) {
+    // Only the insert's own refusal is a cap. After any other failure the service may even have been saved.
+    if (!(e instanceof Error && e.message.includes("NOT NULL constraint failed: services.vehicle_id"))) throw e;
+    const cap = await serviceCapReached(db, userId, vehicleId, now);
+    if (cap) throw new ServicesFull(cap);
+    // A service was deleted since the insert was refused, so there's room now.
+    return createService(db, userId, vehicleId, s);
+  }
 }
 
 /**
@@ -571,7 +643,13 @@ function readingsQuery(db: D1Database, scope: Scope) {
   return db.prepare(`SELECT * FROM odometer_readings WHERE ${where.sql} ORDER BY date, km, id`).bind(...where.binds);
 }
 
-/** Adds a manual reading. Returns false (writing nothing) if the vehicle isn't the user's. */
+/** Thrown by `addReading`, which has added nothing, when the vehicle already has MAX_READINGS_PER_VEHICLE. */
+export class ReadingsFull extends Error {}
+
+/**
+ * Adds a manual reading. Returns false (writing nothing) if the vehicle isn't the user's. The cap is checked
+ * in the insert itself, so readings added at the same moment can't both slip past it.
+ */
 export async function addReading(
   db: D1Database,
   userId: number,
@@ -582,11 +660,14 @@ export async function addReading(
   const res = await db
     .prepare(
       `INSERT INTO odometer_readings (vehicle_id, date, km, source)
-       SELECT id, ?, ?, 'manual' FROM vehicles WHERE id = ? AND user_id = ?`,
+       SELECT id, ?, ?, 'manual' FROM vehicles WHERE id = ? AND user_id = ?
+         AND (SELECT count(*) FROM odometer_readings WHERE vehicle_id = vehicles.id AND source = 'manual') < ?`,
     )
-    .bind(date, km, vehicleId, userId)
+    .bind(date, km, vehicleId, userId, MAX_READINGS_PER_VEHICLE)
     .run();
-  return res.meta.changes > 0;
+  if (res.meta.changes > 0) return true;
+  if (await getVehicle(db, userId, vehicleId)) throw new ReadingsFull();
+  return false;
 }
 
 /**

@@ -1,10 +1,11 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { getService, listItems, listReadings, listServices, type Vehicle } from "../src/db";
+import { getService, listItems, listOwnCategoryNames, listReadings, listServices, type Vehicle } from "../src/db";
+import { todayKL } from "../src/lib/dates";
 import { putReceipt } from "../src/receipts";
 import type { LineValues, ServiceFormValues, ServiceValues } from "../src/service-form";
 import { type PhotoChoice, type RecordingDeps, recordService, reviseService, TWIN_WINDOW_MS } from "../src/service-recording";
-import { makeUser, makeVehicle } from "./helpers";
+import { makeUser, makeVehicle, seedServices } from "./helpers";
 
 const TODAY = "2026-11-18";
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 0xff, 0xd9]);
@@ -293,6 +294,149 @@ describe("the same new-Service form sent twice without a receipt", () => {
     const other = await makeVehicle(user, "car", "Axia");
     await recorded(user, car, visit());
     expect(await record(user, other, visit())).toMatchObject({ kind: "saved" });
+  });
+});
+
+describe("an Owner at a limit on new Services", () => {
+  const DAY_FULL = "You can record at most 30 services a day. Try again tomorrow.";
+  const VEHICLE_FULL = "A vehicle can have at most 500 services. Delete one you no longer need first.";
+  const LONG_AGO = "2026-01-05T04:00:00.000Z";
+  const visit = (km = "52000") => form({ date: "2026-03-14", odometer_km: km, total: "200" }, [{ description: "Engine oil", cost: "200" }]);
+  const refused = (message: string, receiptKey: string | null = null) => ({
+    kind: "rejected",
+    reason: "services_full",
+    errors: { services: message },
+    receiptKey,
+  });
+  /** The first moment of today in Malaysia. */
+  const dayStart = () => new Date(`${todayKL()}T00:00:00+08:00`).getTime();
+
+  it("can record 30 a day across all their vehicles, and the 31st stores neither a Service nor its photo", async () => {
+    const { user, car } = await owner();
+    const other = await makeVehicle(user, "car", "Axia");
+    await seedServices(other.id, 29, new Date().toISOString());
+    await recorded(user, car, visit());
+
+    expect(await record(user, car, visit("52001"), withFile(photo()))).toEqual(refused(DAY_FULL));
+    expect(await listServices(env.DB, user, car.id)).toHaveLength(1);
+    expect(await storedKeys(user)).toEqual([]);
+  });
+
+  it("can record again on the next Malaysia date", async () => {
+    const { user, car } = await owner();
+    await seedServices(car.id, 30, new Date(dayStart()).toISOString());
+    expect(await record(user, car, visit())).toEqual(refused(DAY_FULL));
+    await env.DB.prepare("UPDATE services SET created_at = ? WHERE vehicle_id = ?")
+      .bind(new Date(dayStart() - 1).toISOString(), car.id)
+      .run();
+    expect(await record(user, car, visit())).toMatchObject({ kind: "saved" });
+  });
+
+  it("can have 500 on a vehicle, and still record on another", async () => {
+    const { user, car } = await owner();
+    const other = await makeVehicle(user, "car", "Axia");
+    await seedServices(car.id, 499, LONG_AGO);
+    await recorded(user, car, visit());
+
+    expect(await record(user, car, visit("52001"), withFile(photo()))).toEqual(refused(VEHICLE_FULL));
+    expect(await listServices(env.DB, user, car.id)).toHaveLength(500);
+    expect(await storedKeys(user)).toEqual([]);
+    expect(await record(user, other, visit())).toMatchObject({ kind: "saved" });
+  });
+
+  it("doesn't hold up another Owner", async () => {
+    const { car } = await owner();
+    await seedServices(car.id, 30, new Date().toISOString());
+    const someoneElse = await owner();
+    expect(await record(someoneElse.user, someoneElse.car, visit())).toMatchObject({ kind: "saved" });
+  });
+
+  it("keeps an already uploaded photo on the form, along with the form's other errors", async () => {
+    const { user, car } = await owner();
+    await seedServices(car.id, 30, new Date().toISOString());
+    const key = await putReceipt(env.RECEIPTS, user, photo());
+    expect(await record(user, car, visit(), withKey(key))).toEqual(refused(DAY_FULL, key));
+    expect(await storedKeys(user)).toEqual([key]);
+    expect(await record(user, car, form({ odometer_km: "52000", total: "1" }))).toMatchObject({
+      reason: "services_full",
+      errors: { services: DAY_FULL, date: "Enter the service date." },
+    });
+  });
+
+  it("still gets the saved Service when the form that reached the limit is sent twice", async () => {
+    const { user, car } = await owner();
+    await seedServices(car.id, 29, new Date().toISOString());
+    const id = await recorded(user, car, visit());
+    expect(await record(user, car, visit())).toEqual({ kind: "duplicate", serviceId: id, vehicleId: car.id });
+  });
+
+  it("can't pass it by saving several at once, and a refused one leaves nothing behind", async () => {
+    const { user, car } = await owner();
+    await seedServices(car.id, 29, new Date().toISOString());
+    const named = (n: number) =>
+      form({ date: "2026-03-14", odometer_km: "52000", total: String(n) }, [
+        { description: `Part ${n}`, category: "__new__", new_category: `Own ${n}` },
+      ]);
+    const outcomes = await Promise.all([1, 2, 3].map((n) => record(user, car, named(n), withFile(photo()))));
+    expect(outcomes.map((o) => o.kind).sort()).toEqual(["rejected", "rejected", "saved"]);
+    for (const o of outcomes) if (o.kind === "rejected") expect(o).toEqual(refused(DAY_FULL));
+
+    const saved = outcomes.find((o) => o.kind === "saved")!;
+    const service = (await getService(env.DB, user, saved.serviceId))!;
+    expect(service.lines).toHaveLength(1);
+    expect(await storedKeys(user)).toEqual([service.receipt_key]);
+    expect(await listReadings(env.DB, user, car.id)).toHaveLength(1);
+    expect(await listOwnCategoryNames(env.DB, user)).toHaveLength(1);
+  });
+
+  it("gives a double tap on the last one the saved Service, not a refusal", async () => {
+    const { user, car } = await owner();
+    await seedServices(car.id, 29, new Date().toISOString());
+    const outcomes = await Promise.all([1, 2].map(() => record(user, car, visit(), withFile(photo()))));
+    expect(outcomes.map((o) => o.kind).sort()).toEqual(["duplicate", "saved"]);
+    const saved = outcomes.find((o) => o.kind === "saved")!;
+    expect(outcomes.find((o) => o.kind === "duplicate")).toMatchObject({ serviceId: saved.serviceId });
+    expect(await storedKeys(user)).toContain((await getService(env.DB, user, saved.serviceId))!.receipt_key);
+  });
+
+  it("puts the earlier photo back on the form when a replacement loses the last place", async () => {
+    const { user, car } = await owner();
+    await seedServices(car.id, 29, new Date().toISOString());
+    const keys = [await putReceipt(env.RECEIPTS, user, photo()), await putReceipt(env.RECEIPTS, user, photo())];
+    const outcomes = await Promise.all(
+      keys.map((key, n) => record(user, car, visit(String(52000 + n)), { postedKey: key, remove: false, file: photo() })),
+    );
+    const loser = outcomes.findIndex((o) => o.kind === "rejected");
+    expect(outcomes[1 - loser].kind).toBe("saved");
+    expect(outcomes[loser]).toEqual(refused(DAY_FULL, keys[loser]));
+    expect(await storedKeys(user)).toContain(keys[loser]);
+  });
+
+  it("keeps the photo of the last one when it was saved but the database's reply was lost", async () => {
+    const { user, car } = await owner();
+    await seedServices(car.id, 29, new Date().toISOString());
+    const lossy = new Proxy(env.DB, {
+      get(db, name) {
+        if (name === "batch") {
+          return async (statements: D1PreparedStatement[]) => {
+            await db.batch(statements);
+            throw new Error("connection lost");
+          };
+        }
+        const value = Reflect.get(db, name);
+        return typeof value === "function" ? value.bind(db) : value;
+      },
+    });
+    await expect(record(user, car, visit(), withFile(photo()), { ...deps(), db: lossy })).rejects.toThrow("connection lost");
+    const [saved] = (await listServices(env.DB, user, car.id)).filter((s) => s.date === "2026-03-14");
+    expect(await storedKeys(user)).toEqual([(await getService(env.DB, user, saved.id))!.receipt_key]);
+  });
+
+  it("can still edit a Service and replace its photo", async () => {
+    const { user, car } = await owner();
+    const id = await recorded(user, car, visit(), withFile(photo()));
+    await seedServices(car.id, 499, new Date().toISOString());
+    expect(await revise(user, car, id, visit("52001"), withFile(photo()))).toEqual({ kind: "saved", serviceId: id });
   });
 });
 

@@ -16,7 +16,9 @@ import {
   listCategoryLines,
   listOwnCategoryNames,
   listServices,
+  MAX_READINGS_PER_VEHICLE,
   MAX_VEHICLES,
+  ReadingsFull,
   restoreVehicle,
   setBaselines,
   setVehiclePhoto,
@@ -52,6 +54,11 @@ const tooLarge = (c: Context<AppEnv>) => c.html(<PhotoTooLarge />, 413);
 /** Shown when the owner is at the cap; the key is the heading's id on both pages that can show it. */
 const VEHICLES_FULL: FormErrors = {
   vehicles: `You can have at most ${MAX_VEHICLES} vehicles. Archive one you no longer use first.`,
+};
+
+/** Shown when the vehicle is at the cap on manual readings. */
+const READINGS_FULL: FormErrors = {
+  readings: `A vehicle can have at most ${MAX_READINGS_PER_VEHICLE.toLocaleString("en-MY")} odometer readings. Delete one you no longer need first.`,
 };
 
 type PageOptions = {
@@ -217,7 +224,12 @@ export function vehicleRoutes() {
     const conflict = await checkOdometer(c.env.DB, c.get("userId"), vehicle.id, date!, km!);
     if (conflict) return c.html(await history(c, vehicle, { reading: values, errors: { km: conflict } }), 422);
 
-    await addReading(c.env.DB, c.get("userId"), vehicle.id, date!, km!);
+    try {
+      await addReading(c.env.DB, c.get("userId"), vehicle.id, date!, km!);
+    } catch (e) {
+      if (!(e instanceof ReadingsFull)) throw e;
+      return c.html(await history(c, vehicle, { reading: values, errors: READINGS_FULL }), 400);
+    }
     return c.redirect(`/vehicles/${vehicle.id}`, 302);
   });
 
