@@ -43,7 +43,7 @@ const sections = (contactEmail: string): Section[] => [
             <strong>gambar setiap kenderaan</strong>. Gambar tersebut disimpan secara peribadi dan hanya boleh dilihat oleh
             anda;
           </li>
-          <li>bilangan imbasan resit anda bagi setiap hari; dan</li>
+          <li>bilangan imbasan resit anda, dan bilangan gambar yang anda lampirkan, bagi setiap hari; dan</li>
           <li>data berkaitan Peringatan yang diterangkan dalam bahagian 4.</li>
         </ol>
       </>,

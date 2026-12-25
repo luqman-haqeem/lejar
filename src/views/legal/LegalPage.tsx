@@ -9,7 +9,7 @@ type Doc = "terms" | "privacy";
  */
 const LAST_UPDATED: Record<Doc, Date> = {
   terms: new Date("2026-12-18T00:00:00Z"),
-  privacy: new Date("2026-12-23T00:00:00Z"),
+  privacy: new Date("2026-12-25T00:00:00Z"),
 };
 
 /** One numbered part of the document: clause 2 of section 3 is numbered 3.2. */
