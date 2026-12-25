@@ -242,6 +242,19 @@ describe("a session cookie without the __Host- prefix, which any host under the 
     expect(cleared).toContain("Max-Age=0");
   });
 
+  it("is not a sign-in even with the signed value of a real one", async () => {
+    const google = fakeGoogle({ sub: "sub-old-name", email: "old-name@example.com", email_verified: true });
+    const value = cookieValue(await signInThroughGoogle(createApp({ fetchFn: google })), "__Host-lejar_session");
+    const profile = (name: string) =>
+      app.request("https://kereta.test/profile", { headers: { cookie: `${name}=${value}` } }, env);
+    expect((await profile("__Host-lejar_session")).status).toBe(200);
+
+    const res = await profile("lejar_session");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/login");
+    expect(res.headers.getSetCookie().find((c) => c.startsWith("lejar_session="))).toContain("Max-Age=0");
+  });
+
   it("doesn't get in the way of the real one", async () => {
     const real = (await sessionHeaders(await makeUser("real@example.com"), { deployed: true })).cookie!;
     for (const cookie of [`${await plain()}; ${real}`, `${real}; ${await plain()}`]) {

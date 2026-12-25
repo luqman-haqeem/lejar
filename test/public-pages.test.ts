@@ -44,8 +44,8 @@ describe("the homepage", () => {
 const LEGAL = [
   { path: "/terms", lang: "en", other: "/ms/terms", counterpart: "/privacy", updated: "Last updated: 18 December 2026" },
   { path: "/ms/terms", lang: "ms", other: "/terms", counterpart: "/ms/privacy", updated: "Kemas kini terakhir: 18 Disember 2026" },
-  { path: "/privacy", lang: "en", other: "/ms/privacy", counterpart: "/terms", updated: "Last updated: 23 December 2026" },
-  { path: "/ms/privacy", lang: "ms", other: "/privacy", counterpart: "/ms/terms", updated: "Kemas kini terakhir: 23 Disember 2026" },
+  { path: "/privacy", lang: "en", other: "/ms/privacy", counterpart: "/terms", updated: "Last updated: 25 December 2026" },
+  { path: "/ms/privacy", lang: "ms", other: "/privacy", counterpart: "/ms/terms", updated: "Kemas kini terakhir: 25 Disember 2026" },
 ];
 
 describe("the Terms and Privacy pages", () => {

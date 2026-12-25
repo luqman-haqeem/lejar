@@ -40,7 +40,7 @@ const sections = (contactEmail: string): Section[] => [
             the <strong>receipt photos</strong> that you attach or scan and, if you add one, a{" "}
             <strong>photo of each vehicle</strong>. These are stored privately and are visible only to you;
           </li>
-          <li>a count of your receipt scans for each day; and</li>
+          <li>a count of your receipt scans, and of the photos that you attach, for each day; and</li>
           <li>the data relating to Reminders described in section 4.</li>
         </ol>
       </>,

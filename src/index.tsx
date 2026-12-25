@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { pageScript } from "./analytics";
 import type { AppEnv } from "./app-types";
 import { authRoutes, clearUnprefixedSession, devLoginAllowed, leaveSession, sessionCookie, signOutRoutes } from "./auth";
+import { bodyLimit } from "./body-limit";
 import { dashboardRoutes } from "./dashboard";
 import { todayKL } from "./lib/dates";
 import { verifySession } from "./session";
@@ -53,6 +54,7 @@ export function createApp(deps: AppDeps = {}) {
   // Before every route, the signed-out ones included: /logout and /auth/dev change state too. After the redirect
   // above, which changes nothing.
   app.use("*", originCheck);
+  app.use("*", bodyLimit);
 
   // Every HTML page gets the posthog-js loader in <head> (when analytics are on): bootstrapped with the
   // owner's id once the guard below has signed them in, anonymous on /login, /privacy and the like.
@@ -106,7 +108,7 @@ const app = createApp();
 export default {
   fetch: app.fetch,
   // Every 10 minutes from 09:00 to 10:50 in Kuala Lumpur (wrangler.jsonc): Reminders for the next few owners, and
-  // the PostHog purge of the next few deleted Owners. Past days' scan counts are deleted too.
+  // the PostHog purge of the next few deleted Owners. Past days' scan and photo upload counts are deleted too.
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(runScheduled(env, new Date(controller.scheduledTime)));
   },

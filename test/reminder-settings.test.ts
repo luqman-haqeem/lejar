@@ -26,13 +26,14 @@ async function addCar(userId: number, roadtaxExpiry: string) {
 const appOn = (day: string, pushFetch?: typeof fetch) => createApp({ now: () => new Date(`${day}T02:00:00Z`), pushFetch });
 
 /** Posts JSON as the given user, as public/app.js does. */
-async function postJson(app: ReturnType<typeof createApp>, path: string, userId: number, body: unknown) {
+async function postJson(app: ReturnType<typeof createApp>, path: string, userId: number, value: unknown) {
+  const body = JSON.stringify(value);
   return app.request(
     path,
     {
       method: "POST",
-      headers: { ...(await sessionHeaders(userId)), "content-type": "application/json" },
-      body: JSON.stringify(body),
+      headers: { ...(await sessionHeaders(userId)), "content-type": "application/json", "content-length": String(body.length) },
+      body,
     },
     env,
   );
@@ -117,7 +118,7 @@ describe("what a push subscription must look like", () => {
   it.each<[string, Partial<Device>]>([
     ["a p256dh key that's too short", { p256dh: bytes(64) }],
     ["a p256dh key that's too long", { p256dh: bytes(66) }],
-    ["a p256dh key of megabytes", { p256dh: "B".repeat(2_000_000) }],
+    ["a p256dh key that nearly fills the request", { p256dh: "B".repeat(60_000) }],
     ["a p256dh key that isn't an uncompressed point", { p256dh: bytes(65, 2) }],
     ["a p256dh key that isn't base64url", { p256dh: `B${"!".repeat(86)}` }],
     ["an auth secret that's too short", { auth: bytes(15) }],

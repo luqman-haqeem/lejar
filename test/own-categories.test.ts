@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { getService, listServices } from "../src/db";
+import { createService, getService, listOwnCategoryNames, listServices, updateService } from "../src/db";
 import { createApp } from "../src/index";
-import { makeUser, postForm, sessionHeaders } from "./helpers";
+import { makeUser, postForm, seedOwnCategories, sessionHeaders } from "./helpers";
 
 const app = createApp({ now: () => new Date("2026-11-18T02:00:00Z") });
 const post = (path: string, userId: number, fields: Record<string, string>) => postForm(app, path, userId, fields);
@@ -241,5 +241,93 @@ describe("an owner's own category", () => {
 
     const print = await (await get(`/vehicles/${car}/print`, user)).text();
     expect(print).toMatch(/<td>Dashcam fitting<span class="tag category">Dashcam<\/span>/);
+  });
+});
+
+describe("an owner at the limit of 100 own categories", () => {
+  const TOO_MANY = "you can have at most 100 categories of your own.";
+  const count = async (user: number) => (await listOwnCategoryNames(env.DB, user)).length;
+
+  it("can add the 100th, then gets a form error for another, on a new service or an edit", async () => {
+    const user = await makeUser();
+    const car = await addCar(user);
+    await seedOwnCategories(user, 99);
+    expect((await logWithNewCategory(user, car, "Dashcam")).status).toBe(302);
+    const [{ id }] = await listServices(env.DB, user, car);
+
+    const edit = { ...visit, "line.0.description": "Dashcam fitting", "line.0.category": "__new__", "line.0.new_category": "Audio" };
+    for (const res of [await logWithNewCategory(user, car, "Audio"), await post(`/services/${id}`, user, edit)]) {
+      expect(res.status).toBe(400);
+      expect(await res.text()).toContain(
+        `<span class="field-error" id="f-line.0.new_category-error">Dashcam fitting: ${TOO_MANY}</span>`,
+      );
+    }
+    expect(await count(user)).toBe(100);
+    expect(await listServices(env.DB, user, car)).toHaveLength(1);
+    expect((await getService(env.DB, user, id))!.lines[0].category).toBe("Dashcam");
+  });
+
+  it("gets the error on the first new one when a form names more than there's room for", async () => {
+    const user = await makeUser();
+    const car = await addCar(user);
+    await seedOwnCategories(user, 99);
+    const res = await post("/services", user, {
+      vehicle_id: String(car),
+      ...visit,
+      "line.0.description": "Labour",
+      "line.1.description": "Speakers",
+      "line.1.category": "__new__",
+      "line.1.new_category": "Audio",
+      "line.2.description": "Dashcam",
+      "line.2.category": "__new__",
+      "line.2.new_category": "Cameras",
+    });
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain(`id="f-line.1.new_category-error">Speakers: ${TOO_MANY}</span>`);
+    expect(html).not.toContain('id="f-line.2.new_category-error"');
+    expect(await count(user)).toBe(99);
+  });
+
+  it("can still use one they have", async () => {
+    const user = await makeUser();
+    const car = await addCar(user);
+    await seedOwnCategories(user, 100);
+    const res = await post("/services", user, { vehicle_id: String(car), ...visit, "line.0.description": "Wax", "line.0.category": "Own 7" });
+    expect(res.status).toBe(302);
+  });
+
+  it("can't pass it with services saved at the same moment; the line keeps its category", async () => {
+    const user = await makeUser();
+    const car = await addCar(user);
+    await seedOwnCategories(user, 99);
+    // Past the form's check, as two forms sent together would both be.
+    const service = (name: string) => ({
+      date: "2026-10-02",
+      odometer_km: null,
+      workshop: "",
+      total_sen: 0,
+      notes: "",
+      receipt_key: null,
+      lines: [
+        {
+          description: name,
+          cost_sen: null,
+          service_item_id: null,
+          part_brand: null,
+          part_spec: null,
+          part_position: null,
+          warranty_until: null,
+          category: name,
+        },
+      ],
+      new_categories: [name],
+    });
+    const id = (await createService(env.DB, user, car, service("Audio")))!;
+    const second = (await createService(env.DB, user, car, service("Cameras")))!;
+    await updateService(env.DB, user, id, service("Lights"));
+    expect(await count(user)).toBe(100);
+    expect(await listOwnCategoryNames(env.DB, user)).toContain("Audio");
+    expect((await getService(env.DB, user, second))!.lines[0].category).toBe("Cameras");
   });
 });

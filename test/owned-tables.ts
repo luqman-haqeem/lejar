@@ -14,6 +14,7 @@ export const OWNED_TABLES = {
   users: { exported: false, why: "the Google sign-in behind the account, not something the Owner entered" },
   reminder_marks: { exported: false, why: "bookkeeping: which Due statuses a Reminder already told" },
   reminder_devices: { exported: false, why: "bookkeeping: push subscriptions for the Owner's browsers" },
+  photo_uploads: { exported: false, why: "bookkeeping: how many photos the Owner uploaded today, for the daily limit" },
   reminder_runs: { exported: false, why: "bookkeeping: the last day a Reminder run handled the Owner" },
 } as const satisfies Record<string, { exported: true } | { exported: false; why: string }>;
 

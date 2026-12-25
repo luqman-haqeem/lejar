@@ -14,17 +14,18 @@ import {
   type ServiceItem,
   ServicesFull,
   serviceWithReceipt,
+  takePhotoUpload,
   updateService,
   type Vehicle,
 } from "./db";
 import { type FormErrors, isBlankRow, MAX_TEXT, type Parsed, parseCount } from "./form";
-import { categoryNameProblem, isCategory, itemCategory, NEW_CATEGORY } from "./lib/categories";
+import { categoryNameProblem, isCategory, itemCategory, MAX_OWN_CATEGORIES, NEW_CATEGORY } from "./lib/categories";
 import { parseDateInput } from "./lib/dates";
 import { parseRM } from "./lib/money";
 import { formatPartSpec, positionsFor } from "./lib/parts";
 import type { VehicleType } from "./lib/templates";
 import { checkOdometer } from "./odometer";
-import { cleanupOrphans, deletePhoto, isOwnKey, photoProblem, putReceipt, receiptExists } from "./receipts";
+import { cleanupOrphans, deletePhoto, isOwnKey, PHOTO_LIMIT_REACHED, photoProblem, putReceipt, receiptExists } from "./receipts";
 import { kmUnconfirmed, MAX_LINES, MAX_NOTES, type ServiceFormValues } from "./service-form";
 
 /*
@@ -32,7 +33,8 @@ import { kmUnconfirmed, MAX_LINES, MAX_NOTES, type ServiceFormValues } from "./s
  * run in a fixed order: the receipt photo is settled first (a new one is stored straight away, so it
  * survives the form coming back with errors), then the values are parsed, a blank km must be confirmed,
  * and the km must fit the vehicle's other readings. Only then is anything written to the database.
- * A new Service the Owner has no room for is refused before all that, so its photo is never stored.
+ * A new Service the Owner has no room for is refused before all that, so its photo is never stored. A new photo
+ * past the day's limit on uploads isn't stored either.
  */
 
 export type RecordingDeps = {
@@ -59,7 +61,8 @@ export type RejectReason =
   | "odometer_conflict"
   | "photo_too_large"
   | "photo_wrong_type"
-  | "photo_expired";
+  | "photo_expired"
+  | "photo_limit";
 
 export type RecordingOutcome =
   | { kind: "saved"; serviceId: number }
@@ -174,7 +177,7 @@ async function settle<Saved extends RecordingOutcome>(
   const itemIds = new Set(items.map((i) => String(i.id)));
   if (values.lines.some((l) => l.item !== "" && !itemIds.has(l.item))) return { kind: "not_found" };
 
-  const attached = await attachPhoto(deps, userId, full ? { ...photo, file: null } : photo, editing?.receipt_key ?? null);
+  const attached = await attachPhoto(deps, userId, full ? { ...photo, file: null } : photo, editing?.receipt_key ?? null, today);
   if (attached.kind === "not_found") return attached;
 
   const parsed = parseServiceForm(values, items, today, vehicle.type, own);
@@ -211,6 +214,7 @@ async function attachPhoto(
   userId: number,
   photo: PhotoChoice,
   currentKey: string | null,
+  today: string,
 ): Promise<Attached> {
   let key = photo.postedKey;
   const isCurrent = key !== null && key === currentKey;
@@ -224,6 +228,10 @@ async function attachPhoto(
     if (problem) {
       const reason = problem.status === 413 ? "photo_too_large" : "photo_wrong_type";
       return { kind: "problem", reason, message: problem.message, key };
+    }
+    // Counted before it's stored: a form that comes back with errors leaves its photo in storage too.
+    if (!(await takePhotoUpload(deps.db, userId, today))) {
+      return { kind: "problem", reason: "photo_limit", message: PHOTO_LIMIT_REACHED, key };
     }
     key = await putReceipt(deps.bucket, userId, photo.file);
     await deps.defer(cleanupOrphans(deps.bucket, deps.db));
@@ -265,6 +273,8 @@ function parseServiceForm(
   const lines: LineInput[] = [];
   // New categories named so far, by lowercased name.
   const newCategories = new Map<string, string>();
+  // The lines naming them: having no room for them all is reported on the first.
+  const newCategoryLines: { field: string; label: string }[] = [];
   rows.forEach((r, n) => {
     if (isBlankRow(r)) return;
     const key = (f: string) => `line.${n}.${f}`;
@@ -291,6 +301,7 @@ function parseServiceForm(
       if (problem) errors[key("new_category")] = `${label}: ${problem}`;
       else {
         category = same ?? r.new_category;
+        newCategoryLines.push({ field: key("new_category"), label });
         newCategories.set(r.new_category.toLowerCase(), category);
       }
     } else if (isCategory(r.category) || ownCategories.includes(r.category)) {
@@ -310,6 +321,10 @@ function parseServiceForm(
       category: category ?? (item && itemCategory(item.name)) ?? null,
     });
   });
+  const [firstNew] = newCategoryLines;
+  if (firstNew && ownCategories.length + newCategories.size > MAX_OWN_CATEGORIES) {
+    errors[firstNew.field] = `${firstNew.label}: you can have at most ${MAX_OWN_CATEGORIES} categories of your own.`;
+  }
   if (lines.length > MAX_LINES) errors.lines = `A service can have at most ${MAX_LINES} lines.`;
 
   const total = v.total === "" ? lines.reduce((sum, l) => sum + (l.cost_sen ?? 0), 0) : parseRM(v.total);

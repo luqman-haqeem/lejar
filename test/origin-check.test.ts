@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/index";
 import { getSessionVersion } from "../src/users";
-import { makeUser, sessionHeaders } from "./helpers";
+import { formPostInit, makeUser, sessionHeaders } from "./helpers";
 import { newDevice } from "./push";
 
 const app = createApp();
@@ -16,7 +16,7 @@ const accountExists = async (userId: number) => (await getSessionVersion(env.DB,
 const deleteAccount = async (userId: number, headers: Record<string, string>) =>
   app.request(
     "https://lejar.example/account/delete",
-    { method: "POST", headers: { ...(await cookieOf(userId)), ...headers }, body: new URLSearchParams({ confirm: "delete" }) },
+    formPostInit({ ...(await cookieOf(userId)), ...headers }, { confirm: "delete" }),
     env,
   );
 
